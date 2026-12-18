@@ -1,0 +1,25 @@
+config RES_XTTS_FRONT_ADDR
+	hex "xtts front resource address"
+	default 0xcc0000
+
+config RES_XTTS_FRONT_LENGTH
+	int "xtts front resource length"
+	default 3309189
+
+config RES_XTTS_ROLE_ADDR
+	hex "xtts role resource address"
+	default 0xfe8000
+
+config RES_XTTS_ROLE_LENGTH
+	int "xtts role resource length"
+	default 2562
+
+if XTTS_RESOURCE_IN_NOR_FLASH
+	config RES_XTTS_REAR_ADDR
+		hex "xtts rear resource address"
+		default 0xab5000
+
+	config RES_XTTS_REAR_LENGTH
+		int "xtts rear resource length"
+		default 3567504
+endif

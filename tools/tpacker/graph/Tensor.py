@@ -15,6 +15,7 @@ class Tensor:
         self.data   = data
         self.mem_type = mem_type
         self.is_dynamic_data = False
+        self.symbolic_shape = None
 
     def __str__(self):
         return "Tensor(shape={}, dtype='{}')".format(self.shape, self.dtype.str)
@@ -65,6 +66,7 @@ class Tensor:
         tensor.layout   = self.layout
         tensor.mem_type = self.mem_type
         tensor.is_dynamic_data = self.is_dynamic_data
+        tensor.symbolic_shape = self.symbolic_shape
         return tensor
 
     def update(self, **kwargs):

@@ -1,0 +1,5 @@
+if WIFI
+
+rsource "csk6/Kconfig.csk6"
+
+endif # WIFI

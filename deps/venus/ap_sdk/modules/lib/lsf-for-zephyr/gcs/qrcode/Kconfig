@@ -1,0 +1,30 @@
+config WEBUSB_DEBUG
+   bool "Enable webusb debug"
+   default n
+
+choice QRCODE_VIDEO_DEV
+   prompt "Config the attached video device label"
+   default QRCODE_VIDEO_DEV_DVP
+
+   config QRCODE_VIDEO_DEV_DVP
+      bool "Video DVP Device"
+   config QRCODE_VIDEO_DEV_SW_GENERATOR
+      bool "Video Software Generator Device"
+endchoice
+
+
+config GCS_QRCODE_SERVICE_TASK_STACK_SIZE
+	int "QRCODE Service task stack size"
+	default 1024
+
+config GCS_QRCODE_SERVICE_TASK_PRIORITY
+	int "QRCODE Service task priority"
+	default 3
+
+config GCS_QRCODE_SERVICE_EVENT_STACK_SIZE
+	int "QRCODE Service event stack size"
+	default 1024
+
+config GCS_QRCODE_SERVICE_EVENT_PRIORITY
+	int "QRCODE Service event priority"
+	default 4

@@ -1,0 +1,17 @@
+identifier: csk6012_c3_nano
+name: CSK 6012 C3 Nano
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+  - xtools
+supported:
+  - gpio
+  - uart
+  - ipm
+  - dma
+  - nvs
+
+ram: 320
+flash: 8000

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: BSD-3-Clause
+menuconfig GCP
+        bool "General Capabilities Platform"
+        default n
+        select EVENTS
+
+if GCP
+
+rsource "../gcl/Kconfig.gcl"
+rsource "../gcs/Kconfig.gcs"
+rsource "../common/Kconfig.common"
+endif

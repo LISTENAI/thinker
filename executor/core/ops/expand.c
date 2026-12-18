@@ -48,13 +48,8 @@ static int32_t expand_copy_bytes(uint8_t *dst, const uint8_t *src, size_t size,
         return luna_memcpy_i8o8((int8_t *)dst, (int8_t *)src, (uint32_t)size);
     }
 #elif THINKER_USE_ARCS
-    if (dst_in_psram && src_in_psram) {
-        return luna_psrammemcpy_i8o8((int8_t *)dst, (int8_t *)src,
-                                     (uint32_t)size);
-    } else if (dst_in_psram) {
+    if (dst_in_psram) {
         opi_psram_cpy_out(dst, (void *)src, (int32_t)size);
-    } else if (src_in_psram) {
-        opi_psram_cpy_in(dst, (void *)src, (int32_t)size);
     } else {
         return luna_memcpy_i8o8((int8_t *)dst, (int8_t *)src, (uint32_t)size);
     }

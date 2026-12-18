@@ -1,0 +1,33 @@
+menu "flash resource manager"
+
+rsource "Kconfig.cutline"
+
+rsource "Kconfig.xtts"
+
+rsource "Kconfig.ocr"
+
+rsource "Kconfig.translation"
+
+rsource "Kconfig.csp"
+
+rsource "Kconfig.wsp"
+
+rsource "Kconfig.spd"
+
+rsource "Kconfig.csps"
+
+rsource "Kconfig.wakeup"
+
+rsource "Kconfig.fd"
+
+rsource "Kconfig.thinker"
+
+rsource "Kconfig.hsd"
+
+rsource "Kconfig.qrcode"
+
+config RES_SYNC_BY_AP
+	bool "Sync by resource by AP core"
+	default n
+
+endmenu

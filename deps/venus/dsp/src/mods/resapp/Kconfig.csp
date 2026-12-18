@@ -1,0 +1,23 @@
+config RES_CSP_ENCODER_ADDR
+	hex "CSP encoder address"
+	default 0x1f4000
+
+config RES_CSP_ENCODER_LENGTH
+	int "CSP encoder size"
+	default 3584464
+
+config RES_CSP_CTC_ENCODER_ADDR
+	hex "CSP ctc encoder address"
+	default 0x6f9000
+
+config RES_CSP_CTC_ENCODER_LENGTH
+	int "CSP ctc encoder size"
+	default 557232
+
+config RES_CSP_DECODER_ADDR
+	hex "CSP decoder address"
+	default 0x561000
+
+config RES_CSP_DECODER_LENGTH
+	int "CSP decoder size"
+	default 1664416

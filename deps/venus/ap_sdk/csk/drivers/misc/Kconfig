@@ -1,0 +1,5 @@
+menu "CSK Miscellaneous Drivers"
+
+rsource "csk6-exmcu/Kconfig"
+
+endmenu

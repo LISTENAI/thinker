@@ -71,7 +71,7 @@ class ModelConfig:
     def __init__(self, inputs: List[str], outputs: List[str], strategy: List[str], dynamic_shape: Dict[str, Tuple[int]], isstream: Optional[str]):
         """
         Initialize the model configuration.
-        
+
         Args:
             inputs: List of input node names.
             outputs: List of output node names.
@@ -90,7 +90,7 @@ class DeviceConfig:
     def __init__(self, platform: str, ramsize: int, psramsize: int):
         """
         Initialize the device configuration.
-        
+
         Args:
             platform: Target platform identifier.
             ramsize: Maximum size of shared memory.
@@ -103,25 +103,57 @@ class DeviceConfig:
 # Memory allocation configuration
 class MemoryConfig:
     """Configuration parameters for memory pre-allocation."""
-    def __init__(self, dma_prefetch: bool, memory: Dict[str, Tuple[int]], 
-                 threshold1: int, threshold2: int, threshold3: int, threshold4: int):
+    def __init__(self, dma_prefetch: bool, memory: Dict[str, Tuple[int]],
+                 conv_weight_threshold: int, conv_activate_threshold: int,
+                 matmul_threshold: int, shared_memory_threshold: int,
+                 auto_tune_thresholds: bool = False,
+                 explicit_fields=None,
+                 cross_layer_split: bool = False,
+                 cross_layer_split_num: int = 0,
+                 cross_layer_split_threshold: int = 0,
+                 cross_layer_max_split_num: int = 4,
+                 cross_layer_threshold_limit: int = 8,
+                 cross_layer_region_limit: int = 8,
+                 cross_layer_max_trials: int = 64,
+                 cross_layer_max_seconds: int = 300):
         """
         Initialize the memory configuration.
-        
+
         Args:
             dma_prefetch: Enable DMA prefetch functionality.
             storage_location: Dictionary specifying memory locations for data nodes.
-            threshold1: Maximum size for convolution operator weights.
-            threshold2: Maximum size for convolution operator outputs.
-            threshold3: Maximum size for linear operator outputs.
-            threshold4: Maximum size for nodes in shared memory.
+             conv_weight_threshold: Maximum size for convolution weights.
+             conv_activate_threshold: Maximum size for convolution activations.
+             matmul_threshold: Maximum size for matrix multiplication tiles.
+             shared_memory_threshold: Maximum size for shared memory nodes.
         """
         self.dma_prefetch = dma_prefetch
         self.storage_location = memory
-        self.threshold1 = threshold1
-        self.threshold2 = threshold2
-        self.threshold3 = threshold3
-        self.threshold4 = threshold4
+        self.conv_weight_threshold = conv_weight_threshold
+        self.conv_activate_threshold = conv_activate_threshold
+        self.matmul_threshold = matmul_threshold
+        self.shared_memory_threshold = shared_memory_threshold
+        self.auto_tune_thresholds = auto_tune_thresholds
+        self.cross_layer_split = cross_layer_split
+        self.cross_layer_split_num = cross_layer_split_num
+        self.cross_layer_split_threshold = cross_layer_split_threshold
+        self.cross_layer_max_split_num = cross_layer_max_split_num
+        self.cross_layer_threshold_limit = cross_layer_threshold_limit
+        self.cross_layer_region_limit = cross_layer_region_limit
+        self.cross_layer_max_trials = cross_layer_max_trials
+        self.cross_layer_max_seconds = cross_layer_max_seconds
+        # Fields explicitly supplied by the user (CLI or config file).  This
+        # is intentionally separate from values populated by argparse
+        # defaults, so auto tuning can use a complete manual configuration as
+        # a baseline without requiring one to be present.
+        self.explicit_fields = frozenset(explicit_fields or ())
+
+    def has_explicit_manual_config(self) -> bool:
+        return bool(self.explicit_fields & {
+            "dma_prefetch", "memory", "conv_weight_threshold",
+            "conv_activate_threshold", "matmul_threshold",
+            "shared_memory_threshold",
+        })
 
 __all__ = [
     "ALIGN2", "ALIGN4", "ALIGN8", "ALIGN16", "ALIGN32",

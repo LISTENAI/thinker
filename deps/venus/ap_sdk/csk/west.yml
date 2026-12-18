@@ -1,0 +1,56 @@
+manifest:
+  defaults:
+    remote: listenai
+  remotes:
+    - name: listenai
+      url-base: https://cloud.listenai.com/zephyr
+    - name: lsf
+      url-base: https://cloud.listenai.com/listenai/lsf-dev
+  projects:
+    - name: zephyr
+      repo-path: zephyr_downstream
+      revision: 1a47896d493e516eb2503060413a48de4272ab71
+      import:
+        name-allowlist:
+          - cmsis
+          - mbedtls
+          - tinycrypt
+          - littlefs
+          - mcuboot
+    - name: csk6_cm33
+      url: https://cloud.listenai.com/listenai/driver/csk6_cm33
+      revision: 4e3db75609a22e3bfd8f7f69c750e4ea8b746022
+      path: modules/hal/listenai/csk6_cm33
+      groups:
+        - hal
+    - name: protobuf-c
+      remote: listenai
+      revision: 7e890d56c85eae639a30acb54bb0c65b5d5ee272
+      path: modules/lib/protobuf-c
+    - name: esp-hosted
+      remote: listenai
+      revision: 77c953eecdcd023c10fae2fdf98a0350d070766a
+      path: modules/lib/esp-hosted
+    - name: wifi_manager
+      remote: listenai
+      revision: a9c986933d0805e010ecacccd3bf36bb279387f7
+      path: modules/lib/wifi_manager
+    - name: lvgl
+      remote: listenai
+      revision: 702997cb1d61aece05fda62c140defd52dd3c36f
+      path: modules/lib/gui/lvgl
+      groups:
+        - lvgl
+    - name: csk_sqlite3
+      remote: listenai
+      revision: 72303f6cbe848a94c665f6d1dc3817526deceacb
+      path: modules/lib/csk_sqlite3
+    - name: fatfs
+      remote: listenai
+      revision: 00316e7d4a41b1d4c0b492c94659b08b4fd63e9f
+      path: modules/fs/fatfs
+      groups:
+        - fs
+
+  self:
+    path: csk

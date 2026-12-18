@@ -1,0 +1,5 @@
+config AUTH
+    bool "Enable authentication"
+    default n
+    help
+        Enable authentication

@@ -1,0 +1,4 @@
+name: hal_csk
+build:
+  cmake: ./zephyr/
+  kconfig: ./zephyr/Kconfig

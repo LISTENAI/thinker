@@ -25,6 +25,7 @@ class tModel(object):
         shape:tShapeInferHdr,
         debug: tDebugList,
         dma: tDMAList,
+        resource_flags: int = 0,
     ):
 
         self.hdr = tffi.new("tModelHeader *")
@@ -83,13 +84,13 @@ class tModel(object):
         self.hdr.crc32_ = crc
 
         if platform.upper() == "VENUS":
-            self.hdr.reserved = 0
+            self.hdr.reserved = 0 | resource_flags
         elif platform.upper() == "MARS":
-            self.hdr.reserved = 1
+            self.hdr.reserved = 1 | resource_flags
         elif platform.upper() == "ARCS":
-            self.hdr.reserved = 2
+            self.hdr.reserved = 2 | resource_flags
         elif platform.upper() == "VENUSA":
-            self.hdr.reserved = 3
+            self.hdr.reserved = 3 | resource_flags
 
         hdr_buff = bytes(tffi.buffer(self.hdr))
 

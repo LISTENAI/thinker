@@ -1,4 +1,7 @@
 include tpacker/executor/operator_attrs.h
 include tpacker/executor/thinker_type.h
 
+global-exclude *.pyc
+global-exclude __pycache__
+
 recursive-exclude tools/auxiliary *

@@ -1,0 +1,3 @@
+module = GCS_THINKER
+module-str = gcs_thinker
+source "subsys/logging/Kconfig.template.log_config"

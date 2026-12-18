@@ -1,0 +1,54 @@
+menuconfig DISK_MEMORY
+    bool "Disk Memory"
+    select DISK_ACCESS
+    select DISK_DRIVERS
+    select DISK_DRIVER_SDMMC
+    select DMA
+    default y
+    help
+       disk memory
+
+if DISK_MEMORY
+
+config DISK_MEMORY_SRAM_CACHE_SIZE
+    int "disk RAM cache size"
+    default 25600
+    help
+       disk RAM cache size
+
+config DISK_MEMORY_SRAM_CACHE_COUNT
+    int "disk RAM cache count"
+    default 2
+    help
+        disk ram cache count
+
+config DISK_MEMORY_DMA_NAME
+    string "dma device lable name"
+    default "dma0"
+    help
+       dma device lable name
+
+config DISK_MEMORY_DMA_CHANNEL
+    int "dma channel"
+    default 1
+    help
+      dma device lable channel
+
+config DISK_MEMORY_DEBUG_CRC
+    bool "disk memory debug crc"
+    default n
+    help
+       disk memory debug crc
+
+config DISK_MEMORY_URPC_THREAD_PRIO
+    int "disk memory urpc thread priority"
+    default 5
+    help
+        disk memory urpc thread priority,
+        must be below urpc task.
+
+config DISK_MEMORY_URPC_THREAD_STACK_SIZE
+    int "disk memory urpc thread stack size"
+    default 1024
+
+endif #DISK_MEMORY

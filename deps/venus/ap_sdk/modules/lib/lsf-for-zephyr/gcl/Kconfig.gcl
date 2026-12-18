@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+menuconfig GCL
+	bool "General Capability Layer"
+	default	y
+	help
+	  Enable GCL
+
+if GCL
+
+config GCL_SCANOCR
+	bool "Enable scanocr functional module"
+	default n
+	
+config GCL_RECORD
+	bool "Enable record functional module"
+	default n
+
+config GCL_APLAY
+	bool "Enable aplay functional module"
+
+config GCL_CSP
+	bool "Enable csp functional module"
+	default n
+
+config GCL_WSP
+	bool "Enable wsp functional module"
+	default n
+
+config GCL_WORDSEG
+	bool "Enable wordseg functional module"
+	select GCL_ALGORITHM_RSA
+	default n
+
+config GCL_XTTS
+	bool "Enable XTTS GCL"
+	default n
+
+config GCL_TRANSLATION
+	bool "Enable translation"
+	default n
+
+config GCL_SPD
+	bool "Enable SPD GCL"
+	default n
+
+config GCL_WEBUSB
+	bool "Enable WebUSB functional module"
+	
+config GCL_CSPS
+	bool "Enable csps functional module"
+	default n
+
+config GCL_WAKEUP
+	bool "Enable voice wake-up functional module"
+	default n
+
+config GCL_FD
+	bool "Enable FD GCL"
+	default n
+
+config GCL_THINKER
+	bool "Enable Thinker GCL"
+	default n
+
+config GCL_HSD
+	bool "Enable HSD GCL"
+	default n
+
+config GCL_QRCODE
+	bool "Enable SPD GCL"
+	default n
+
+if GCL_WORDSEG
+	rsource "common/algo/Kconfig.algo"
+
+	config GCL_WORDSEG_AUTH_ADDRESS
+		hex "config wordseg auth address"
+		default 0x18fff000
+
+	config GCL_WORDSEG_USE_STATIC_LIBRARY
+		bool "Use static library"
+		depends on GCL_WORDSEG
+		default n
+
+	config GCL_WORDSEG_RESOURCE
+		bool "Enable wordseg resource"
+		default n
+	if GCL_WORDSEG_RESOURCE
+	# 绝对地址配置
+		config GCL_WORDSEG_DATA_RESOURCE_ADDRESS
+			hex "config wordseg resource partition"
+			default 0x7300000
+
+		config GCL_WORDSEG_HASH_RESOURCE_ADDRESS
+			hex "config wordseg resource partition"
+			default 0x7500000
+	endif
+endif
+
+config RPC_CLIENT_EP_RECORD
+	int "RPC_CLIENT_EP_RECORD CHANEEL"
+	default 6
+
+
+if GCL_APLAY
+	rsource "aplay/Kconfig"
+endif
+
+if GCL_WSP
+	rsource "wsp/Kconfig"
+endif
+
+if GCL_SPD
+	rsource "spd/Kconfig"
+endif
+
+if GCL_SCANOCR
+	rsource "scanocr/Kconfig"
+endif
+
+if GCL_WAKEUP
+	rsource "wakeup/Kconfig"
+endif
+
+if GCL_FD
+	rsource "fd/Kconfig"
+endif
+
+if GCL_THINKER
+	rsource "thinker/Kconfig"
+endif
+
+if GCL_HSD
+	rsource "hsd/Kconfig"
+endif
+
+if GCL_QRCODE
+	rsource "qrcode/Kconfig"
+endif
+
+if GCL_WEBUSB
+	rsource "webusb/Kconfig"
+endif
+
+rsource "common/gcl_heap/Kconfig"
+rsource "common/disk_mem/Kconfig"
+rsource "scanocr/Kconfig"
+rsource "common/comp_res/Kconfig"
+
+endif #GCL

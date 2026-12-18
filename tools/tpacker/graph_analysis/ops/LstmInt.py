@@ -8,6 +8,13 @@ from ...resource_packer._type._ctype import tffi
 from ...enum_defines import DevType, MemType
 from .utils import QuantType, RoundMethod, calc_expr
 from .base import Operator, OperatorAttrs, register_op
+from .utils.rnn_workspace import rnn_stage_bytes
+
+
+def _static_sequence_length(tensor, layout):
+    if len(tensor.shape) != 3:
+        return None
+    return tensor.shape[1] if layout else tensor.shape[0]
 
 
 class LstmIntAttrs(OperatorAttrs):
@@ -212,7 +219,6 @@ class LSTMInt(Operator):
                 "LSTMInt on venus recurrent weight matrix has no valid split"
 
         if platform in {"arcs", "venusA"}:
-            workspace_size += h2h_weight.nbytes + i2h_weight.nbytes + i2h_bias.nbytes + h2h_bias.nbytes
             assert self.inputs[0].mem_type == MemType.SHARE_MEM, "LSTMInt on arcs/venusA requires SHARE_MEM input"
             assert self.outputs[0].mem_type == MemType.SHARE_MEM, "LSTMInt on arcs/venusA requires SHARE_MEM output"
             assert self.outputs[1].mem_type == MemType.SHARE_MEM, "LSTMInt on arcs/venusA requires SHARE_MEM hidden output"
@@ -220,6 +226,13 @@ class LSTMInt(Operator):
             for state in self.inputs[1:self.weight_index]:
                 assert state.mem_type == MemType.SHARE_MEM, "LSTMInt on arcs/venusA requires SHARE_MEM state input"
 
+        seq_len = _static_sequence_length(self.inputs[0], self.attrs["layout"])
+        staging = 0 if seq_len == 1 else rnn_stage_bytes(
+            (i2h_weight, h2h_weight, i2h_bias, h2h_bias),
+            self.attrs["input_size"], hidden_size,
+            self.attrs.get("platform", "venus"), gate_count=4)
+        if staging:
+            workspace_size = (workspace_size + 15) // 16 * 16 + staging
         if workspace_size != 0:
             return [Tensor.from_shape([workspace_size], np.int8, MemType.SHARE_MEM)]
         return []

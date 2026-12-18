@@ -1,0 +1,23 @@
+config RES_TRANSLATION_DICT_ADDR
+	hex "translate dict resource address"
+	default 0x2c0000
+
+config RES_TRANSLATION_DICT_LENGTH
+	int "translate dict resource length"
+	default 775292
+
+config RES_TRANSLATION_ENCODER_ADDR
+	hex "translate encoder resource address"
+	default 0x37e000
+
+config RES_TRANSLATION_ENCODER_LENGTH
+	int "translate encoder resource length"
+	default 8889072
+
+config RES_TRANSLATION_DB_ADDR
+	hex "translate db resource address"
+	default 0xbf9000
+
+config RES_TRANSLATION_DB_LENGTH
+	int "translate db resource length"
+	default 280

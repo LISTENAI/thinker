@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config GCS_WSP_SERVICE_TASK_STACK_SIZE
+	int "WSP Service task stack size"
+	default 1024
+
+config GCS_WSP_SERVICE_TASK_PRIORITY
+	int "WSP Service task priority"
+	default 6

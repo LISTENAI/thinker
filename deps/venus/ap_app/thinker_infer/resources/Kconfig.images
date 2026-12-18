@@ -1,0 +1,26 @@
+# Copyright (c) 2023 Anhui Listenai Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
+DT_CHOSEN_RES_CP := resource,cp
+
+config FLASH_RES_CP_ADDR
+	def_hex $(dt_chosen_reg_addr_hex,$(DT_CHOSEN_RES_CP))
+
+config FLASH_RES_CP_SIZE
+	def_int $(dt_chosen_reg_size_int,$(DT_CHOSEN_RES_CP))
+
+DT_CHOSEN_RES_THINKER_MODEL := resource,thinker-model
+
+config FLASH_RES_THINKER_MODEL_ADDR
+	def_hex $(dt_chosen_reg_addr_hex,$(DT_CHOSEN_RES_THINKER_MODEL))
+
+config FLASH_RES_THINKER_MODEL_SIZE
+	def_int $(dt_chosen_reg_size_int,$(DT_CHOSEN_RES_THINKER_MODEL))
+
+DT_CHOSEN_RES_INPUT_DATA := resource,input-data
+
+config FLASH_RES_INPUT_DATA_ADDR
+	def_hex $(dt_chosen_reg_addr_hex,$(DT_CHOSEN_RES_INPUT_DATA))
+
+config FLASH_RES_INPUT_DATA_SIZE
+	def_int $(dt_chosen_reg_size_int,$(DT_CHOSEN_RES_INPUT_DATA))

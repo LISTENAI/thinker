@@ -538,8 +538,18 @@ int32_t conv2dint_luna(tTensor *X, tTensor *W, tTensor *Bias, tTensor *Y,
                               (void *)p_out, (void *)workspace, &conv_attrs);
     }*/
 
+    // Pack-time workspace sizing evaluates dynamic shapes at their maximum, so
+    // a smaller runtime shape can stop requiring the input split while still
+    // being handed the tile-sized workspace.  Track the staging requirement and
+    // fall back to the split path (which needs less) instead of overflowing.
+    int32_t conv_ws_need = (in_c * in_h * in_w) * (X->mem_.type_ != 2) +
+                           ou_c * ou_h * ou_w * (Y->dtype_ & 0xF) * (Y->mem_.type_ != 2);
+    int32_t conv_ws_have = (Temp != NULL && Temp->shape_.ndim_ > 0)
+                               ? (int32_t)Temp->shape_.dims_[0] : 0;
+    bool conv_ws_enough = (conv_ws_need <= conv_ws_have);
+
     if (1 == attrs->group) {                      // conv
-      if (input_condition && kernel_condition) {  // no need split
+      if (input_condition && kernel_condition && conv_ws_enough) {  // no need split
         int32_t in_batch_size = in_c * in_h * in_w;
         int32_t ou_batch_size = ou_c * ou_h * ou_w * (Y->dtype_ & 0xF);
         for (n = 0; n < batch; n++) {
@@ -564,7 +574,7 @@ int32_t conv2dint_luna(tTensor *X, tTensor *W, tTensor *Bias, tTensor *Y,
           }
         }
       } 
-      else if (input_condition && !kernel_condition) {  // split weight N
+      else if (input_condition && !kernel_condition && conv_ws_enough) {  // split weight N
         int32_t c_in_align_8 = (((in_c + 7) >> 3) << 3);
         int32_t c_out_max = (32768 / (c_in_align_8 * k_h * k_w)) &
                             0xFFFFFFFE;  // max kernel size is 32KB
@@ -613,7 +623,7 @@ int32_t conv2dint_luna(tTensor *X, tTensor *W, tTensor *Bias, tTensor *Y,
           }
         }
       } 
-      else if (!input_condition && kernel_condition) {  // split input H/W
+      else if (kernel_condition) {  // split input H/W
         if ((in_h * in_w >= 64 * 1024) || (X->mem_.type_ != 2) || (Y->mem_.type_ != 2)){
           /////only support H
           int32_t input_limit_without_h =
@@ -623,7 +633,9 @@ int32_t conv2dint_luna(tTensor *X, tTensor *W, tTensor *Bias, tTensor *Y,
           int32_t split_num = 1;
           int32_t tmp_in_h = in_h;
           while ((tmp_in_h * input_limit_without_h > 65536) ||
-                ((ou_h % split_num) != 0)) {
+                ((ou_h % split_num) != 0) ||
+                (MAX(in_c * in_w * tmp_in_h,
+                     ou_c * ou_w * (ou_h / split_num) * (Y->dtype_ & 0xF)) > conv_ws_have)) {
             split_num += 1;
             tmp_in_h = (ou_h * s_h) / split_num + k_h - s_h;
             if ((split_num > in_h) || (split_num > ou_h)) {

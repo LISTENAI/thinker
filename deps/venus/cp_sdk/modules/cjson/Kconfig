@@ -1,0 +1,5 @@
+config CJSON
+    bool "Enable cjson"
+    default n
+    help
+        Enable cjson

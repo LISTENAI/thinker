@@ -1,0 +1,23 @@
+config WEBUSB_DEBUG
+	bool "Enable WebUSB debug"
+	default n
+
+config GCS_HSD_SERVICE_TASK_STACK_SIZE
+	int "HSD Service task stack size"
+	default 1024
+
+config GCS_HSD_SERVICE_TASK_PRIORITY
+	int "HSD Service task priority"
+	default 3
+
+config GCS_HSD_SERVICE_EVENT_STACK_SIZE
+	int "HSD Service event stack size"
+	default 1024
+
+config GCS_HSD_SERVICE_EVENT_PRIORITY
+	int "HSD Service event priority"
+	default 4
+
+module = GCS_HSD
+module-str = gcs_hsd
+source "subsys/logging/Kconfig.template.log_config"

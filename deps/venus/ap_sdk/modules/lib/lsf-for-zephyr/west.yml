@@ -1,0 +1,23 @@
+manifest:
+  version: "0.10"
+  remotes:
+    - name: listenai
+      url-base: https://cloud.listenai.com/zephyr
+    - name: lsf
+      url-base: https://cloud.listenai.com/listenai/lsf-dev
+  projects:
+    - name: zephyr
+      remote: listenai
+      revision: 954cdec891636c65f38702fc1df681711f155d92
+      path: zephyr
+      import:
+        file: listenai/manifest.yml
+        name-allowlist:
+          - cmsis
+          - mbedtls
+          - csk6_cm33
+
+    - name: lsf
+      remote: lsf
+      revision: feature/duomotai_develop
+      path: modules/lib/lsf

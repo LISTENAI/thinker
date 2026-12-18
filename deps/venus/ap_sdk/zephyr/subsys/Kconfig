@@ -1,0 +1,37 @@
+# Subsystem configuration options
+
+# Copyright (c) 2016-2017 Intel Corporation
+# Copyright (c) 2021 Nordic Semiconductor
+# SPDX-License-Identifier: Apache-2.0
+
+menu "Subsystems and OS Services"
+
+source "subsys/console/Kconfig"
+source "subsys/debug/Kconfig"
+source "subsys/demand_paging/Kconfig"
+source "subsys/dfu/Kconfig"
+source "subsys/disk/Kconfig"
+source "subsys/dsp/Kconfig"
+source "subsys/emul/Kconfig"
+source "subsys/fb/Kconfig"
+source "subsys/fs/Kconfig"
+source "subsys/input/Kconfig"
+source "subsys/ipc/Kconfig"
+source "subsys/jwt/Kconfig"
+source "subsys/logging/Kconfig"
+source "subsys/pm/Kconfig"
+source "subsys/portability/Kconfig"
+source "subsys/random/Kconfig"
+source "subsys/retention/Kconfig"
+source "subsys/rtio/Kconfig"
+source "subsys/sd/Kconfig"
+source "subsys/stats/Kconfig"
+source "subsys/storage/Kconfig"
+source "subsys/task_wdt/Kconfig"
+source "subsys/testsuite/Kconfig"
+source "subsys/timing/Kconfig"
+source "subsys/tracing/Kconfig"
+source "subsys/zbus/Kconfig"
+source "subsys/sip_svc/Kconfig"
+
+endmenu

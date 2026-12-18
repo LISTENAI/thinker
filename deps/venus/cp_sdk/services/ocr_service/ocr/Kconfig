@@ -1,0 +1,24 @@
+menu "algo_ocr"
+choice
+    prompt "resource type"
+
+config OCR_RESOURCE_IN_NAND
+    bool "nand"
+
+config OCR_RESOURCE_IN_NOR_FLASH
+    bool "flash"
+endchoice
+
+
+choice
+    prompt "alogrithm type"
+
+config OCR_ALGO_CTC
+    bool "ctc ocr(3M)"
+
+config OCR_ALOG_THINKER
+    bool "thinker ocr(4.1M)"
+
+endchoice
+
+endmenu

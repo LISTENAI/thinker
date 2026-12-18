@@ -1,0 +1,23 @@
+config RES_CSPS_AUDIO_ENCODER_ADDR
+	hex "CSPS audio encoder address"
+	default 0x1f4000
+
+config RES_CSPS_AUDIO_ENCODER_LENGTH
+	int "CSPS audio encoder size"
+	default 3598096
+
+config RES_CSPS_TEXT_ENCODER_ADDR
+	hex "CSPS text encoder address"
+	default 0x563000
+
+config RES_CSPS_TEXT_ENCODER_LENGTH
+	int "CSPS text encoder size"
+	default 1381248
+
+config RES_CSPS_TEXT_AUDIO_DECODER_ADDR
+	hex "CSPS text and audio decoder address"
+	default 0x6b5000
+
+config RES_CSPS_TEXT_AUDIO_DECODER_LENGTH
+	int "CSPS text and audio decoder size"
+	default 1134784

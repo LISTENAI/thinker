@@ -1,0 +1,7 @@
+config GCS_WAKEUP_SERVICE_EVENT_STACK_SIZE
+	int "Voice wake-up Service event stack size"
+	default 1024
+
+config GCS_WAKEUP_SERVICE_EVENT_PRIORITY
+	int "Voice wake-up Service event priority"
+	default 4

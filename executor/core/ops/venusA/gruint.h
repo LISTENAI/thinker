@@ -15,6 +15,7 @@
 #include "luna/luna_matrix_math.h"
 #define API_LIB(api) luna_##api
 #endif
+#include "../rnn_stream.h"
 
 /**
  * @brief GRU operation parameters
@@ -40,6 +41,7 @@ typedef struct _bigru_param {
     void *p_hw;              // Pointer to hidden-to-hidden weights
     void *p_ib;              // Pointer to input bias
     void *p_hb;              // Pointer to hidden bias
+    int8_t *stage;
 } gru_param_t;
 
 static int32_t requant_i32_inplace(int32_t *data, int32_t size, int32_t src_q, int32_t dst_q) {
@@ -99,10 +101,14 @@ static int32_t gru_luna_inner(gru_param_t *params, int32_t t, int8_t *p_input,
     int32_t *p_out2 = p_out1 + hidden_size * 3 * batch_size;
 
     // Compute input contributions for all gates [W_ir, W_iz, W_in] * x_t
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_iw_weight, p_in, p_ib_bias, p_out1, hidden_size * 3, input_size , batch_size, 0), "split_mat_mul_bias_i8i8i32o32");
+    THINKER_RET_CHECK(rnn_matmul(p_iw_weight, p_in, p_ib_bias, p_out1,
+                     hidden_size * 3, input_size, batch_size, params->stage,
+                     input_size, hidden_size, 3), "rnn_matmul");
     
     // Compute hidden contributions for all gates [W_hr, W_hz, W_hn] * h_{t-1}
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_hw_weight, p_h_in, p_hb_bias, p_out2, hidden_size * 3 , hidden_size, batch_size, 0), "split_mat_mul_bias_i8i8i32o32");
+    THINKER_RET_CHECK(rnn_matmul(p_hw_weight, p_h_in, p_hb_bias, p_out2,
+                     hidden_size * 3, hidden_size, batch_size, params->stage,
+                     input_size, hidden_size, 3), "rnn_matmul");
 
     // Adjust quantization for hidden contributions
 #if THINKER_PARAM_CHECK
@@ -219,8 +225,6 @@ if (input->dtype_ != Int8 || i2h_w->dtype_ != Int8 || h2h_w->dtype_ != Int8 ||
                           h2h_w->dptr_ == 0 || i2h_bias->dptr_ == 0 ||
                           h2h_bias->dptr_ == 0 || output->dptr_ == 0 ||
                           hidden_o->dptr_ == 0 || input->mem_.type_ != 2 ||
-                          i2h_w->mem_.type_ != 2 || h2h_w->mem_.type_ != 2 ||
-                          i2h_bias->mem_.type_ != 2 || h2h_bias->mem_.type_ != 2 ||
                           output->mem_.type_ != 2 || hidden_o->mem_.type_ != 2 ||
                           (history_h->shape_.ndim_ != 0 &&
                            (history_h->dptr_ == 0 || history_h->mem_.type_ != 2))) {
@@ -237,7 +241,7 @@ if (input->dtype_ != Int8 || i2h_w->dtype_ != Int8 || h2h_w->dtype_ != Int8 ||
         batch_size = input->shape_.dims_[0];
     }
     size_t input_tmp_bytes = params->layout != 0 && batch_size != 1
-                                 ? (size_t)batch_size * seq_len * params->input_size
+                                 ? ALIGN4((size_t)batch_size * seq_len * params->input_size)
                                  : 0;
     size_t scratch_bytes = (size_t)params->hidden_size * batch_size * 28;
     #if THINKER_RUNTIME_CHECK
@@ -245,7 +249,9 @@ if (input->dtype_ != Int8 || i2h_w->dtype_ != Int8 || h2h_w->dtype_ != Int8 ||
                           workspace->mem_.type_ != 2 || workspace->dtype_ != Int8 ||
                           workspace->byte_ != 1 ||
                           ((uintptr_t)workspace->dptr_ & 3U) != 0 ||
-                          getTensorDataSize(workspace) < input_tmp_bytes + scratch_bytes) {
+                           getTensorDataSize(workspace) < input_tmp_bytes + scratch_bytes ||
+                           (params->layout != 0 && batch_size != 1 &&
+                            getTensorDataSize(workspace) < (size_t)batch_size * seq_len * params->hidden_size)) {
         return (T_ERR_NO_WORKSPACE);
     }
 #endif
@@ -271,6 +277,14 @@ if (input->dtype_ != Int8 || i2h_w->dtype_ != Int8 || h2h_w->dtype_ != Int8 ||
     gru_param.p_hw = (void *)h2h_w->dptr_;
     gru_param.p_ib = (void *)i2h_bias->dptr_;
     gru_param.p_hb = (void *)h2h_bias->dptr_;
+    /* Output transpose reuses the scratch only after all staged matmuls finish. */
+    size_t stage_scratch = input_tmp_bytes + scratch_bytes;
+    size_t output_tmp_bytes = params->layout != 0 && batch_size != 1
+                                 ? (size_t)batch_size * seq_len * params->hidden_size : 0;
+    if (stage_scratch < output_tmp_bytes) stage_scratch = output_tmp_bytes;
+    THINKER_RET_CHECK(rnn_stage_init(i2h_w, h2h_w, i2h_bias, h2h_bias,
+                     params->input_size, params->hidden_size, 3, batch_size, workspace,
+                     stage_scratch, &gru_param.stage), "rnn_stage_init");
 
     int32_t go_forward = gru_param.go_forward;
     int32_t step_size = gru_param.input_size * gru_param.batch_size;
@@ -283,8 +297,8 @@ if (input->dtype_ != Int8 || i2h_w->dtype_ != Int8 || h2h_w->dtype_ != Int8 ||
         //[B,T,F]=>[T,F,B]
         p_input = (int8_t *)workspace->dptr_;
         THINKER_RET_CHECK(API_LIB(mat_trans_i8o8)((int8_t *)input->dptr_, p_input, batch_size ,seq_len * params->input_size), "luna_mat_trans_i8o8");
-        p_tmp = (int8_t *)workspace->dptr_ + batch_size * seq_len * params->input_size;
-        tmp_size = workspace->shape_.dims_[0] - batch_size * seq_len * params->input_size;
+        p_tmp = (int8_t *)workspace->dptr_ + input_tmp_bytes;
+        tmp_size = workspace->shape_.dims_[0] - input_tmp_bytes;
 
     }
     else {

@@ -1,0 +1,5 @@
+config DRIVER
+    bool "Enable DRIVER"
+    default y
+    help
+        Enable DRIVER

@@ -1,0 +1,122 @@
+config SCANSERVICE
+    bool "scan service"
+    default y
+
+if SCANSERVICE
+
+menu "scan"
+
+config COMPONENT_OCR
+    bool "ocr component"
+    default y
+
+config SCANSERVICE_DEBUG_MODE
+    bool "debug mode"
+    default y
+
+if SCANSERVICE_DEBUG_MODE
+
+choice SCANSERVICE_DEBUG_MODE
+    prompt "ageing mode"
+
+config SCANSERVICE_DEBUG_MODE_NORMAL
+    bool "debug mode normal"
+
+config SCANSERVICE_DEBUG_MODE_4M_PSRAM
+    bool "debug mode with 4M PSRAM"
+
+config SCANSERVICE_DEBUG_MODE_DEDICATED_PSRAM
+    bool "debug mode dedicated PSRAM"
+
+endchoice
+
+config SCANSERVICE_DEBUG_MODE_DEDICATED_PSRAM_SIZE
+    int "debug mode dedicated PSRAM size"
+    default 3755520
+    depends on SCANSERVICE_DEBUG_MODE_DEDICATED_PSRAM
+endif
+
+config SCANSERVICE_AGING_MODE
+    bool "aging mode"
+    default y
+
+if SCANSERVICE_AGING_MODE
+    
+choice SCANSERVICE_AGEING_MODE
+    prompt "ageing mode"
+
+config SCANSERVICE_AGEING_WITH_OCR_TRANS
+    bool "ocr and trans"
+
+config SCANSERVICE_AGEING_WITH_OCR_ONLY
+    bool "ocr only"
+
+endchoice
+
+config SCANSERVICE_AGING_MODE_USE_MOCK_IMAGE
+    bool "using mock image"
+    default n
+
+if SCANSERVICE_AGING_MODE_USE_MOCK_IMAGE
+
+config SCANSERVICE_AGING_MODE_MOCK_BMP_PATH
+    string "mock image path"
+    default "cutline_mock.bmp"
+
+config SCANSERVICE_AGING_MODE_MOCK_BMP_INC_PATH
+    string "mock image include path"
+    default "cutline_mock.bmp.inc"
+endif
+
+endif
+
+config SCANSERVICE_IMAGE_DISCARD_CNT
+    int "discard frame num"
+    default 0
+    help
+       Indicates the number of starting image frames that are actively discarded each time the camera is started.
+
+config SCANSERVICE_ISTITCH
+    bool "istitch"
+    default y
+
+config SCANSERVICE_CUTLINE
+    bool "cutline"
+    default y if SCANSERVICE_ISTITCH
+
+config SCANSERVICE_OCR
+    bool "ocr"
+    default y if SCANSERVICE_ISTITCH && SCANSERVICE_CUTLINE
+
+if (SCANSERVICE_OCR)
+    rsource "ocr/Kconfig"
+
+    config SCANSERVICE_OCR_RESULT_REPORT
+    bool "ocr result report"
+    default y if SCANSERVICE_OCR
+
+endif
+
+
+config SCANSERVICE_IMG_REPORT
+    bool "image report"
+    default y
+
+if SCANSERVICE_IMG_REPORT
+
+choice SCANSERVICE_IMG_TYPE
+    prompt "image type"
+config SCANSERVICE_IMG_TYPE_RAW
+    bool "RAW"
+
+config SCANSERVICE_IMG_TYPE_CROPED
+    bool "CROPED"
+
+endchoice
+
+endif
+endmenu
+
+rsource "camera/Kconfig"
+
+endif #SCANSERVICE

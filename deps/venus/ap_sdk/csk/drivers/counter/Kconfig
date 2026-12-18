@@ -1,0 +1,7 @@
+if COUNTER
+
+rsource "Kconfig.csk6"
+rsource "Kconfig.csk6_dual_timer"
+rsource "Kconfig.csk6_gptchannel"
+
+endif # COUNTER

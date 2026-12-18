@@ -40,9 +40,10 @@ int32_t X(Forward)(tOperator* op, tTensor** tensors, int32_t num_tensor, tDMA_Li
     }
 #endif
     int32_t expected_tensor = op->num_input_ + op->num_output_ + 1;
-    if (list->total_ > 0) expected_tensor++;
+    /* 预取属于当前节点，不能由整个模型是否存在 DMA 决定。 */
+    int32_t has_dma = num_tensor == expected_tensor + 1;
 #if THINKER_PARAM_CHECK
-    if (num_tensor != expected_tensor) {
+    if (num_tensor != expected_tensor && !has_dma) {
         return (T_ERR_INVALID_PARA);
     }
 #endif
@@ -165,7 +166,7 @@ int32_t X(Forward)(tOperator* op, tTensor** tensors, int32_t num_tensor, tDMA_Li
     tTensor mask;
     mask.shape_.ndim_ = 0;
 #if THINKER_USE_VENUS || THINKER_USE_ARCS || THINKER_USE_VENUSA
-    if (list->total_ != 0)
+    if (has_dma)
         getWeightData(list, 0);
 #endif
 #if THINKER_PROFILE
@@ -174,14 +175,15 @@ int32_t X(Forward)(tOperator* op, tTensor** tensors, int32_t num_tensor, tDMA_Li
 
 #ifdef THINKER_USE_VENUS
     // Venus hardware implementation
-    if (list->total_ > 0) {
+    if (has_dma) {
         tTensor *dma_temp   = ((tTensor**)tensors)[op->num_input_ + op->num_output_ + 1];
         size_t dma_bytes = aligned_tensor_bytes(i2h_w) + aligned_tensor_bytes(h2h_w) +
                            aligned_tensor_bytes(i2h_bias) + aligned_tensor_bytes(h2h_bias);
 #if THINKER_RUNTIME_CHECK
         if (dma_temp == NULL || dma_temp->dptr_ == 0 ||
                               dma_temp->mem_.type_ != 2 ||
-                              getTensorDataSize(dma_temp) < dma_bytes) {
+                              (!rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias) &&
+                               getTensorDataSize(dma_temp) < dma_bytes)) {
             return (T_ERR_NO_WORKSPACE);
         }
 #endif
@@ -202,23 +204,30 @@ int32_t X(Forward)(tOperator* op, tTensor** tensors, int32_t num_tensor, tDMA_Li
         h2h_bias_temp.mem_.type_ = 2;
 
 
-        THINKER_RET_CHECK(gruint_luna(input, hidden_in, &i2h_w_temp, &h2h_w_temp,
+        if (rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias)) {
+            workspace = dma_temp;
+            THINKER_RET_CHECK(gruint_luna(input, hidden_in, i2h_w, h2h_w,
+                      i2h_bias, h2h_bias, output, hidden_o, attr, workspace), "gruint_luna");
+        } else {
+            THINKER_RET_CHECK(gruint_luna(input, hidden_in, &i2h_w_temp, &h2h_w_temp,
                       &i2h_bias_temp, &h2h_bias_temp,
                       output, hidden_o, attr, workspace), "gruint_luna");
+        }
     } else {
         THINKER_RET_CHECK(gruint_luna(input, hidden_in, i2h_w, h2h_w, i2h_bias, h2h_bias,
                       output, hidden_o, attr, workspace), "gruint_luna");
     }
 #elif defined(THINKER_USE_ARCS) || defined(THINKER_USE_VENUSA)
     // ARC/VENUSA hardware implementation
-    if(list->total_ > 0) {
+    if(has_dma) {
             tTensor *dma_temp = tensors[op->num_input_ + op->num_output_ + 1];
             size_t dma_bytes = aligned_tensor_bytes(i2h_w) + aligned_tensor_bytes(h2h_w) +
                                aligned_tensor_bytes(i2h_bias) + aligned_tensor_bytes(h2h_bias);
 #if THINKER_RUNTIME_CHECK
             if (dma_temp == NULL || dma_temp->dptr_ == 0 ||
                                   dma_temp->mem_.type_ != 2 ||
-                                  getTensorDataSize(dma_temp) < dma_bytes) {
+                                  (!rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias) &&
+                                   getTensorDataSize(dma_temp) < dma_bytes)) {
                 return (T_ERR_NO_WORKSPACE);
             }
 #endif
@@ -235,8 +244,14 @@ int32_t X(Forward)(tOperator* op, tTensor** tensors, int32_t num_tensor, tDMA_Li
             h2h_bias_temp.dptr_ = (addr_type)((int8_t *)i2h_bias_temp.dptr_ + aligned_tensor_bytes(&i2h_bias_temp));
             h2h_bias_temp.mem_.type_ = 2;
 
-            THINKER_RET_CHECK(gruint_luna(input, hidden_in, &i2h_w_temp, &h2h_w_temp, &i2h_bias_temp, &h2h_bias_temp,
-                          output, hidden_o, attr, workspace), "gruint_luna");
+            if (rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias)) {
+                workspace = dma_temp;
+                THINKER_RET_CHECK(gruint_luna(input, hidden_in, i2h_w, h2h_w, i2h_bias, h2h_bias,
+                              output, hidden_o, attr, workspace), "gruint_luna");
+            } else {
+                THINKER_RET_CHECK(gruint_luna(input, hidden_in, &i2h_w_temp, &h2h_w_temp, &i2h_bias_temp, &h2h_bias_temp,
+                              output, hidden_o, attr, workspace), "gruint_luna");
+            }
     }
     else {
         THINKER_RET_CHECK(gruint_luna(input, hidden_in, i2h_w, h2h_w, i2h_bias, h2h_bias,

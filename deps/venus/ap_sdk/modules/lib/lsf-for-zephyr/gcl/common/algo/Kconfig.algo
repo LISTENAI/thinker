@@ -1,0 +1,7 @@
+config GCL_ALGORITHM_RSA
+	bool "algorithm rsa"
+	default n
+	select FPU
+	help
+		algorithm rsa
+

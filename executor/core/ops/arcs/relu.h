@@ -97,6 +97,7 @@ if (X->dtype_ != Int8 || Y->dtype_ != Int8) {
         for (int i = 0; i < split_num; i++) {
             int8_t *p_in = (int8_t *)src + i * split_size;
             int8_t *p_out = (int8_t *)dst + i * split_size;
+            int8_t *dst_chunk = p_out;
 
             if (i == split_num - 1) {
                 split_size = final_split_size;
@@ -110,7 +111,7 @@ if (X->dtype_ != Int8 || Y->dtype_ != Int8) {
             }
             THINKER_RET_CHECK(calc_relu_luna(p_in, p_out, Int8, Int8, split_size, shift), "calc_relu_luna");
             if (Y->mem_.type_ != 2) {
-                opi_psram_cpy_out((int8_t *)dst + i * split_size, p_out, split_size);
+                opi_psram_cpy_out(dst_chunk, p_out, split_size);
             }
         }
     }

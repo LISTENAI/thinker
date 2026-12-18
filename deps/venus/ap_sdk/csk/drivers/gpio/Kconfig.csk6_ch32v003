@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config GPIO_CSK6_CH32V003
+	bool "CSK6 GPIO driver"
+	default n
+	depends on HAS_CSK6
+	select I2C
+	select CSK6_EXMCU
+	help
+	  Enable the csk6 GPIO driver.
+
+config GPIO_CSK6_CH32V003_INIT_PRIORITY
+	int "init priority"
+	default 52
+	depends on GPIO_CSK6_CH32V003
+	help
+	   init priority

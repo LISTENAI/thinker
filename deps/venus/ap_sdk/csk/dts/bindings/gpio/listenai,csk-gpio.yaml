@@ -1,0 +1,16 @@
+description: CSK GPIO
+
+compatible: "listenai,csk-gpio"
+
+include: [gpio-controller.yaml, base.yaml]
+
+properties:
+    reg:
+        required: true
+
+    "#gpio-cells":
+        const: 2
+
+gpio-cells:
+  - pin
+  - flags

@@ -141,17 +141,40 @@ void convert_4bitto32bit(int32_t *dst, int8_t *src, int32_t size) {
 
 #ifdef THINKER_USE_VENUS
 #include "ops/venus/luna/opi_psram_cpy.h"
+#endif
 
+#if defined(THINKER_USE_VENUS) || defined(THINKER_USE_ARCS)
+// dma_wait_complete hangs when no transfer is in flight on Venus/ARCS, so
+// track the in-flight state and only wait when a transfer is pending.  This
+// mirrors VenusA's g_dma_start_id_ counter used inside its DMA wrappers.
+static int32_t g_thinker_dma_busy = 0;
+
+void thinker_dma_wait(void) {
+    if (g_thinker_dma_busy) {
+        dma_wait_complete(0);
+        g_thinker_dma_busy = 0;
+    }
+}
+
+void thinker_dma_cpy_async(void *dst, const void *src, int32_t size) {
+    thinker_dma_wait();
+    dma_cpy_async(0, dst, (void *)src, size);
+    g_thinker_dma_busy = 1;
+}
+#endif
+
+#ifdef THINKER_USE_VENUS
 void lunaDmaInit(void) { dma_init(); }
 
 void getWeightData(tDMA_List *dma_list, int32_t channel) {
-    dma_wait_complete(0);
+    thinker_dma_wait();
     if (dma_list->cout_ < dma_list->total_) {
         int32_t index = dma_list->cout_;
         tTensor *src = dma_list->dma_[index].src_tensors_;
         tTensor *dst = dma_list->dma_[index].dst_tensors_;
         int32_t size = dma_list->dma_[index].size_;
-        dma_cpy_async(0, (void *)dst->dptr_, (void *)src->dptr_, size);
+        if (size > 0)
+            thinker_dma_cpy_async((void *)dst->dptr_, (void *)src->dptr_, size);
         dma_list->cout_++;
     }
 }
@@ -172,13 +195,14 @@ void HAL_FlushInvalidateDCache_by_Addr(uint32_t *addr, uint32_t dsize) {
 #endif
 
 void getWeightData(tDMA_List *dma_list, int32_t channel) {
-    dma_wait_complete(0);
+    thinker_dma_wait();
     if (dma_list->cout_ < dma_list->total_) {
         int32_t index = dma_list->cout_;
         tTensor *src = dma_list->dma_[index].src_tensors_;
         tTensor *dst = dma_list->dma_[index].dst_tensors_;
         int32_t size = dma_list->dma_[index].size_;
-        dma_cpy_async(0, (void *)dst->dptr_, (void *)src->dptr_, size);
+        if (size > 0)
+            thinker_dma_cpy_async((void *)dst->dptr_, (void *)src->dptr_, size);
         dma_list->cout_++;
     }
 }
@@ -194,6 +218,9 @@ void cpu_memcpy(void *dst, const void *src, size_t size) {
 
 void thinker_psram_cpy_out(void *dst, void *src, int32_t size) {
     if (dst == NULL || src == NULL || size <= 0) return;
+    /* Channel 0 may still carry an in-flight weight preload DMA; wait for it
+     * before starting this op-internal copy. */
+    thinker_dma_wait();
     opi_psram_cpy_out(dst, src, size);
     thinker_psram_write_complete(dst, (size_t)size);
 }
@@ -249,7 +276,8 @@ void getWeightData(tDMA_List *dma_list, int32_t channel) {
         tTensor *src = dma_list->dma_[index].src_tensors_;
         tTensor *dst = dma_list->dma_[index].dst_tensors_;
         int32_t size = dma_list->dma_[index].size_;
-        dma_cpy_async(ALG_DMA_CH, (int8_t *)dst->dptr_, (int8_t *)src->dptr_, size);
+        if (size > 0)
+            dma_cpy_async(ALG_DMA_CH, (int8_t *)dst->dptr_, (int8_t *)src->dptr_, size);
         dma_list->cout_++;
     }
 }
@@ -277,7 +305,7 @@ static uint32_t g_last_counter;
 int32_t luna_execute_cmd_hook_for_get_list_length(const uint32_t *api, void* param, uint32_t param_size, void* userdata) {
     g_submit_pos += 1;
     g_param_size += param_size;
-
+    
     if (api == luna_api_split_cnn ||
         api == luna_api_split_depthwise ||
         api == luna_api_split_pool ||
@@ -292,7 +320,7 @@ int32_t luna_execute_cmd_hook_for_build_list(const uint32_t *api, void* param, u
     void* p_param_s = g_param_addr;
     g_param_addr += param_size;
     memcpy(p_param_s, param, param_size);
-
+    
     if (api == luna_api_split_cnn ||
         api == luna_api_split_depthwise ||
         api == luna_api_split_pool ||
@@ -303,9 +331,9 @@ int32_t luna_execute_cmd_hook_for_build_list(const uint32_t *api, void* param, u
         memcpy(p_static_param_s, p_static_param, sizeof(luna_cnn_static_para_t));
         ((volatile luna_cnn_para_t *)p_param_s)->cnn_static_para = p_static_param_s;
     }
-
+    
     *((volatile uint32_t *)p_param_s) |= (0x1 << 31);
-
+    
     luna_mtq_sq_elem_t *p_sq_elem = &(g_sq_addr_user_ch[g_submit_pos]);
     p_sq_elem->task_type = MTQ_TASK_TYPE_LUNA_TASK;
     p_sq_elem->mark_idx = MTQ_MARK_IDX_IOWR_OVER;
@@ -316,10 +344,10 @@ int32_t luna_execute_cmd_hook_for_build_list(const uint32_t *api, void* param, u
     p_sq_elem->op_id = g_submit_pos;
     p_sq_elem->task_base_addr.task_base_addr = (uint32_t)p_memset_api;
     p_sq_elem->task_param = (uint32_t)p_param_s;
-
+    
     luna_mtq_cq_elem_t *p_cq_elem = &(g_cq_addr_user_ch[g_submit_pos]);
     memset(p_cq_elem, 0, sizeof(luna_mtq_cq_elem_t));
-
+    
     g_submit_pos += 1;
     return 0;
 }

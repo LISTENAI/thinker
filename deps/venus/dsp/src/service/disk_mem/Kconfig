@@ -1,0 +1,5 @@
+config DISK_MEM
+    bool "enable disk memory"
+    default y
+    help
+        enable disk memory

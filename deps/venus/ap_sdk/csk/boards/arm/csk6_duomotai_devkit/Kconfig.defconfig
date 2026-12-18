@@ -1,0 +1,38 @@
+if BOARD_CSK6_DUOMOTAI_DEVKIT
+
+config BOARD
+   default "csk6_duomotai_devkit"
+
+DT_CHOSEN_Z_PSRAM := zephyr,psram
+
+config PSRAM_SIZE
+	hex
+	default "$(dt_chosen_reg_size_hex,$(DT_CHOSEN_Z_PSRAM))"
+
+if WIFI
+
+choice CSK_WIFI_OFFLOAD_MODULE
+   prompt "WiFi Offload Module"
+   default CSK_WIFI_ESP32C3
+
+	config CSK_WIFI_ESP32C3
+            bool "ESP32C3"
+            imply CSK6_EXMCU
+            imply GPIO_CSK6_CH32V003
+
+	config CSK_WIFI_XR819S
+      bool "XR819S"
+
+endchoice
+
+endif # WIFI
+
+if BT
+
+choice BT_HCI_BUS_TYPE
+	default CSK_BLE_ESP32C3
+endchoice
+
+endif # BT
+
+endif # BOARD_CSK6_DUOMOTAI_DEVKIT

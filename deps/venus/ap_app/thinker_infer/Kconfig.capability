@@ -1,0 +1,24 @@
+# Copyright (c) 2023 Anhui Listenai Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
+config CAPABILITY_THINKER
+	bool "Enable Thinker"
+	select GCP
+	select GCL_COMP_RES
+	select GCS_SERVICE_THINKER
+	select GCL_THINKER
+	default n
+
+if CAPABILITY_THINKER
+	config GCL_HEAP_SRAM_SIZE
+		default 40960
+
+	config GCL_HEAP_PSRAM_SIZE
+		default 81920
+
+	config GCL_HEAP_SRAM_NOCACHE_SIZE
+		default 20480
+
+	config GCL_HEAP_PSRAM_NOCACHE_SIZE
+		default 20480
+endif

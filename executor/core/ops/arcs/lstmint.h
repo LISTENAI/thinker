@@ -15,6 +15,7 @@
 #include "luna/luna_math.h"
 #define API_LIB(api) luna_##api
 #endif
+#include "../rnn_stream.h"
 
 typedef struct _luna_lstm_param {
   int32_t go_forward;
@@ -38,6 +39,7 @@ typedef struct _luna_lstm_param {
   void *p_hw;
   void *p_ib;
   void *p_hb;
+  int8_t *stage;
 } luna_lstm_param_t;
 
 /**
@@ -123,11 +125,15 @@ static int32_t luna_lstm_q7_int8_inner(luna_lstm_param_t *params, int32_t t, int
   int32_t c_q             = p_lstm_param->q_c;
   // Step 1: Input gate computation: [Gi_i, Gf_i, Gc_i, Go_i] = Wi * input + Bias_i
   int32_t *p_out1 = (int32_t *)p_tmp;
-  THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_iw_weight, p_input, p_ib_bias, p_out1, hidden_size * 4, input_size, 1, 0), "luna_split_mat_mul_bias_i8i8i32o32");
+  THINKER_RET_CHECK(rnn_matmul(p_iw_weight, p_input, p_ib_bias, p_out1,
+                   hidden_size * 4, input_size, 1, params->stage,
+                   input_size, hidden_size, 4), "rnn_matmul");
 
   // Step 2: Hidden state gate computation: [Gi_h, Gf_h, Gc_h, Go_h] = Wh * hidden_state + Bias_h
   int32_t *p_out2 = (int32_t *)p_tmp + p_lstm_param->hidden_size * 4;
-  THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_hw_weight, p_h_in, p_hb_bias, p_out2, hidden_size * 4, hidden_size, 1, 0), "luna_split_mat_mul_bias_i8i8i32o32");
+  THINKER_RET_CHECK(rnn_matmul(p_hw_weight, p_h_in, p_hb_bias, p_out2,
+                   hidden_size * 4, hidden_size, 1, params->stage,
+                   input_size, hidden_size, 4), "rnn_matmul");
 
   // Step 3: Combine input and hidden computations
   if ((active_q_in > ib_q) && (active_q_in > hb_q)) {
@@ -453,6 +459,9 @@ int32_t lstmint_luna(const tTensor *data, const tTensor *history_h, const tTenso
   p_lstm_param.p_hw         = (void *)h2h_weight->dptr_;
   p_lstm_param.p_ib         = (void *)i2h_bias->dptr_;
   p_lstm_param.p_hb         = (void *)h2h_bias->dptr_;
+  THINKER_RET_CHECK(rnn_stage_init(i2h_weight, h2h_weight, i2h_bias, h2h_bias,
+                   params->input_size, params->hidden_size, 4, 1, workspace,
+                   (size_t)params->hidden_size * 32, &p_lstm_param.stage), "rnn_stage_init");
 
   int32_t go_forward        = p_lstm_param.go_forward;
   int32_t step_size         = p_lstm_param.input_size;
@@ -483,54 +492,6 @@ int32_t lstmint_luna(const tTensor *data, const tTensor *history_h, const tTenso
     THINKER_RET_CHECK(API_LIB(memset_i8o8)((int8_t *)p_lstm_param.p_h_in, 0, hidden_o->byte_ * p_lstm_param.hidden_size), "luna_luna_memset_i8o8");
  }
 
-  int32_t flag = 0;
-  int32_t last_workspace = workspace_size - p_lstm_param.hidden_size * 32 - p_lstm_param.ib_size * 4 - p_lstm_param.hb_size * 4;
-    if (last_workspace >= p_lstm_param.iw_size + p_lstm_param.hw_size)
-      flag = 15;
-    else {
-  if (p_lstm_param.iw_size >= p_lstm_param.hw_size) {
-    if (last_workspace >= p_lstm_param.iw_size)
-      flag = 13;
-    else if (last_workspace >= p_lstm_param.hw_size)
-      flag = 7;
-    else if (last_workspace >= 0)
-      flag = 5;
-  }
-  else {
-    if (last_workspace >= p_lstm_param.hw_size)
-      flag = 7;
-    else if (last_workspace >= p_lstm_param.iw_size)
-      flag = 13;
-    else if (last_workspace >= 0)
-      flag = 5;
-  }
-}
-
-  if (flag & 0x08) {
-    p_lstm_param.p_iw = p_tmp;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_iw, (int8_t *)i2h_weight->dptr_, p_lstm_param.iw_size), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.iw_size;
-  }
-
-  if (flag & 0x04) {
-    p_lstm_param.p_ib =  p_tmp + used_size;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_ib, (int8_t *)i2h_bias->dptr_, p_lstm_param.ib_size * 4), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.ib_size * 4;
-  }
-
-  if (flag & 0x02) {
-    p_lstm_param.p_hw = p_tmp + used_size;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_hw, (int8_t *)h2h_weight->dptr_, p_lstm_param.hw_size), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.hw_size;
-  }
-
-  if (flag & 0x01) {
-    p_lstm_param.p_hb = p_tmp + used_size;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_hb, (int8_t *)h2h_bias->dptr_, p_lstm_param.hb_size * 4), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.hb_size * 4;
-  }
-
-#if defined(WIN32) || defined(linux)
   if (go_forward == 1) {
     for (int32_t t = 0; t < seq_len; t++) {
       THINKER_RET_CHECK(luna_lstm_q7_int8_inner(&p_lstm_param, t, p_input + step_size * t, p_out + out_step_size * t, p_tmp + used_size), "luna_lstm_q7_int8_inner");
@@ -541,13 +502,6 @@ int32_t lstmint_luna(const tTensor *data, const tTensor *history_h, const tTenso
       THINKER_RET_CHECK(luna_lstm_q7_int8_inner(&p_lstm_param, seq_len - t - 1,  p_input + step_size * t, p_out + out_step_size * t, p_tmp + used_size), "luna_lstm_q7_int8_inner");
     }
   }
-#else
-  #include "nnblas/lunaext_lstm.h"
-  THINKER_RET_CHECK(nlang_lstm_int(p_input, p_out, p_lstm_param.p_h_in, p_lstm_param.p_c_in,\
-            p_lstm_param.p_iw, p_lstm_param.p_hw, p_lstm_param.p_ib, p_lstm_param.p_hb, p_tmp + used_size,\
-          p_lstm_param.input_size, p_lstm_param.hidden_size, seq_len, p_lstm_param.go_forward, 1,\
-          p_lstm_param.q_i, p_lstm_param.q_h, p_lstm_param.q_iw, p_lstm_param.q_hw), "nlang_lstm_int");
-#endif
   return T_SUCCESS;
 }
 

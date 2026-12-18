@@ -71,9 +71,10 @@ int32_t X(Forward)(tOperator *op, tTensor **tensors, int32_t num_tensor, tDMA_Li
     tTensor *hidden_o = tensors[op->num_input_ + 1];
     tTensor *hidden_c = tensors[op->num_input_ + 2];
     tTensor *workspace = NULL;
+    int32_t has_dma = num_tensor > op->num_input_ + op->num_output_ + 1;
     
 #if THINKER_USE_VENUS || THINKER_USE_ARCS || THINKER_USE_VENUSA
-    if (list->total_ != 0)
+    if (has_dma)
         getWeightData(list, 0);
 #endif
 
@@ -82,7 +83,7 @@ int32_t X(Forward)(tOperator *op, tTensor **tensors, int32_t num_tensor, tDMA_Li
 #endif
 
 #if THINKER_USE_VENUS
-    if (list->total_ > 0) {
+    if (has_dma) {
         CHECK_GE(num_tensor, (op->num_input_ + op->num_output_ + 2));
         workspace = tensors[op->num_input_ + op->num_output_];
         tTensor *dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 1];
@@ -90,7 +91,8 @@ int32_t X(Forward)(tOperator *op, tTensor **tensors, int32_t num_tensor, tDMA_Li
                             lstm_aligned_tensor_bytes(i2h_bias) + lstm_aligned_tensor_bytes(h2h_bias);
 #if THINKER_RUNTIME_CHECK
         if (dma_temp->mem_.type_ != 2 ||
-                              getTensorSize(dma_temp) * dma_temp->byte_ < dma_bytes) {
+                              (!rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias) &&
+                               getTensorSize(dma_temp) * dma_temp->byte_ < dma_bytes)) {
             return (T_ERR_NO_WORKSPACE);
         }
 #endif
@@ -109,9 +111,17 @@ int32_t X(Forward)(tOperator *op, tTensor **tensors, int32_t num_tensor, tDMA_Li
         tTensor h2h_bias_temp = h2h_bias[0];
         h2h_bias_temp.dptr_ = (addr_type)((int8_t *)i2h_bias_temp.dptr_ + lstm_aligned_tensor_bytes(&i2h_bias_temp));
         h2h_bias_temp.mem_.type_ = 2;
+
+        dma_wait_complete(0);
         
-        THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, &i2h_w_temp, &h2h_w_temp,
+        if (rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias)) {
+            workspace = dma_temp;
+            THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, i2h_w, h2h_w,
+                        i2h_bias, h2h_bias, t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
+        } else {
+            THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, &i2h_w_temp, &h2h_w_temp,
                         &i2h_bias_temp, &h2h_bias_temp, t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
+        }
     }
     else {
         if (num_tensor > op->num_input_ + op->num_output_) {
@@ -122,27 +132,30 @@ int32_t X(Forward)(tOperator *op, tTensor **tensors, int32_t num_tensor, tDMA_Li
                             t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
     }
 #elif THINKER_USE_ARCS
-    if (list->total_ > 0) {
-        if (num_tensor > op->num_input_ + op->num_output_) {
-            workspace = tensors[op->num_input_ + op->num_output_];
-            tTensor *dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 1];
-            tTensor i2h_w_temp = i2h_w[0];
-            i2h_w_temp.dptr_ = dma_temp->dptr_;
-            
-            dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 2];
-            tTensor i2h_bias_temp = i2h_bias[0];
-            i2h_bias_temp.dptr_ = dma_temp->dptr_;
-            
-            dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 3];
-            tTensor h2h_w_temp = h2h_w[0];
-            h2h_w_temp.dptr_ = dma_temp->dptr_;
-            
-            dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 4];
-            tTensor h2h_bias_temp = h2h_bias[0];
-            h2h_bias_temp.dptr_ = dma_temp->dptr_;
-            
-            THINKER_RET_CHECK(lstmint_luna2(input, t_hidden_in, t_cell_in, &i2h_w_temp, &h2h_w_temp, &i2h_bias_temp, &h2h_bias_temp,
-                               t_seq, output, hidden_o, hidden_c, attr, workspace, list), "lstmint_luna");
+    if (has_dma) {
+        workspace = tensors[op->num_input_ + op->num_output_];
+        tTensor *dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 1];
+        tTensor i2h_w_temp = i2h_w[0];
+        i2h_w_temp.dptr_ = dma_temp->dptr_;
+        i2h_w_temp.mem_.type_ = 2;
+        tTensor h2h_w_temp = h2h_w[0];
+        h2h_w_temp.dptr_ = (addr_type)((int8_t *)dma_temp->dptr_ + ALIGN16(getTensorDataSize(i2h_w)));
+        h2h_w_temp.mem_.type_ = 2;
+        tTensor i2h_bias_temp = i2h_bias[0];
+        i2h_bias_temp.dptr_ = (addr_type)((int8_t *)h2h_w_temp.dptr_ + ALIGN16(getTensorDataSize(h2h_w)));
+        i2h_bias_temp.mem_.type_ = 2;
+        tTensor h2h_bias_temp = h2h_bias[0];
+        h2h_bias_temp.dptr_ = (addr_type)((int8_t *)i2h_bias_temp.dptr_ + ALIGN16(getTensorDataSize(i2h_bias)));
+        h2h_bias_temp.mem_.type_ = 2;
+        dma_wait_complete(0);
+        if (rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias)) {
+            workspace = dma_temp;
+            THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, i2h_w, h2h_w,
+                           i2h_bias, h2h_bias, t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
+        } else {
+            THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in,
+                           &i2h_w_temp, &h2h_w_temp, &i2h_bias_temp, &h2h_bias_temp,
+                           t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
         }
     } else {
     if (num_tensor > op->num_input_ + op->num_output_) {
@@ -152,34 +165,42 @@ int32_t X(Forward)(tOperator *op, tTensor **tensors, int32_t num_tensor, tDMA_Li
                       t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
     }
 #elif THINKER_USE_VENUSA
-    if (list->total_ > 0) {
-        if (num_tensor > op->num_input_ + op->num_output_) {
-            workspace = tensors[op->num_input_ + op->num_output_];
-            tTensor *dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 1];
-            tTensor i2h_w_temp = i2h_w[0];
-            i2h_w_temp.dptr_ = dma_temp->dptr_;
-            
-            dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 2];
-            tTensor i2h_bias_temp = i2h_bias[0];
-            i2h_bias_temp.dptr_ = dma_temp->dptr_;
-            
-            dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 3];
-            tTensor h2h_w_temp = h2h_w[0];
-            h2h_w_temp.dptr_ = dma_temp->dptr_;
-            
-            dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 4];
-            tTensor h2h_bias_temp = h2h_bias[0];
-            h2h_bias_temp.dptr_ = dma_temp->dptr_;
-            
-            THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, &i2h_w_temp, &h2h_w_temp, &i2h_bias_temp, &h2h_bias_temp,
-                               t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
+    if (has_dma) {
+        workspace = tensors[op->num_input_ + op->num_output_];
+        tTensor *dma_temp = ((tTensor **)tensors)[op->num_input_ + op->num_output_ + 1];
+        tTensor i2h_w_temp = i2h_w[0];
+        tTensor h2h_w_temp = h2h_w[0];
+        tTensor i2h_bias_temp = i2h_bias[0];
+        tTensor h2h_bias_temp = h2h_bias[0];
+        size_t offset = 0;
+        dma_wait_complete(5);
+        i2h_w_temp.dptr_ = dma_temp->dptr_;
+        i2h_w_temp.mem_.type_ = 2;
+        offset += ALIGN16(getTensorDataSize(i2h_w));
+        h2h_w_temp.dptr_ = (addr_type)((int8_t *)dma_temp->dptr_ + offset);
+        h2h_w_temp.mem_.type_ = 2;
+        offset += ALIGN16(getTensorDataSize(h2h_w));
+        i2h_bias_temp.dptr_ = (addr_type)((int8_t *)dma_temp->dptr_ + offset);
+        i2h_bias_temp.mem_.type_ = 2;
+        offset += ALIGN16(getTensorDataSize(i2h_bias));
+        h2h_bias_temp.dptr_ = (addr_type)((int8_t *)dma_temp->dptr_ + offset);
+        h2h_bias_temp.mem_.type_ = 2;
+        if (rnn_is_tile_buffer(dma_temp, i2h_w, h2h_w, i2h_bias, h2h_bias)) {
+            workspace = dma_temp;
+            THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, i2h_w, h2h_w,
+                       i2h_bias, h2h_bias, t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
+        } else {
+            THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in,
+                       &i2h_w_temp, &h2h_w_temp, &i2h_bias_temp, &h2h_bias_temp,
+                       t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
         }
+    } else if (num_tensor > op->num_input_ + op->num_output_) {
+        workspace = tensors[op->num_input_ + op->num_output_];
+        THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, i2h_w, h2h_w,
+                       i2h_bias, h2h_bias, t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
     } else {
-        if (num_tensor > op->num_input_ + op->num_output_) {
-            workspace = tensors[op->num_input_ + op->num_output_];
-        }
-        THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, i2h_w, h2h_w, i2h_bias, h2h_bias,
-                          t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
+        THINKER_RET_CHECK(lstmint_luna(input, t_hidden_in, t_cell_in, i2h_w, h2h_w,
+                       i2h_bias, h2h_bias, t_seq, output, hidden_o, hidden_c, attr, workspace), "lstmint_luna");
     }
 #endif
 

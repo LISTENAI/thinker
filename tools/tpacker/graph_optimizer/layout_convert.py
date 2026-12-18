@@ -3,6 +3,7 @@ from ..enum_defines import Layout
 from ..save_model import save_to_onnx_model
 from ..graph import Graph, GraphNode, GraphEntry
 from ..graph_analysis.ops.base import LayoutPerfData, create_operator
+from ..graph_analysis.ops.Transpose import Transpose
 
 VARIABLE_TAG = "@"
 
@@ -34,6 +35,36 @@ def _init_graph(src_graph: Graph) -> List[Graph]:
 
 # 强制使用的阈值：当单节点 performance <= 该值时，强制选择该选项
 FORCE_LAYOUT_THRESHOLD = 5
+
+
+def _transition_perm(src_layout, dst_layout, rank):
+    if src_layout == dst_layout:
+        return list(range(rank))
+    if rank != 4:
+        return None
+    if (src_layout, dst_layout) in ((Layout.NCHW, Layout.NCWH),
+                                    (Layout.NCWH, Layout.NCHW)):
+        return [0, 1, 3, 2]
+    if (src_layout, dst_layout) in ((Layout.NCHW, Layout.NHWC),
+                                    (Layout.NHWC, Layout.NCHW)):
+        return [0, 2, 3, 1] if src_layout == Layout.NCHW else [0, 3, 1, 2]
+    return None
+
+
+def _layout_transition_valid(src_entry, dst_layout, platform):
+    perm = _transition_perm(src_entry.layout, dst_layout, len(src_entry.tensor.shape))
+    if perm is None:
+        return False
+    if perm == list(range(len(perm))):
+        return True
+    try:
+        op = Transpose({'platform': platform, 'perm': perm})
+        op.init_ops([src_entry.tensor], [src_entry.tensor.clone(
+            shape=tuple(src_entry.tensor.shape[i] for i in perm), layout=dst_layout)])
+        op.infer_tensor({})
+        return True
+    except (AssertionError, ValueError, IndexError):
+        return False
 
 def _beam_search(graph_list: List[Graph], beam_size: int, force_layout_perf: int = None) -> List[Graph]:
     """Select top 'beam_size' graphs with best performance
@@ -75,15 +106,21 @@ def _add_pack_node(graph: Graph, src_name: str, src_layout: Layout, dst_name: st
     graph.add_entry(dst_entry)
     # Update performance based on layout conversion
     pack_node = GraphNode("Packing", dst_name + "_packing")
+    pack_node.attrs['platform'] = graph.platform
     pack_node.inputs = [src_entry]
     pack_node.outputs = [dst_entry]
-    pack_node.op = create_operator("Packing", {}, [src_entry.tensor], [dst_entry.tensor])
+    pack_node.op = create_operator("Packing", pack_node.attrs, [src_entry.tensor], [dst_entry.tensor])
     permute_perfs = pack_node.op.get_layout_perf(graph.dynamic_shape)
     for permute_perf in permute_perfs:
-        if permute_perf.inputs_layout[0] == src_layout:
+        if (permute_perf.inputs_layout == [src_layout] and
+                permute_perf.outputs_layout == [dst_layout]):
             # Increase transpose cost to discourage excessive layout conversions
             graph.performance += permute_perf.performance * 2
             break
+    else:
+        raise ValueError(
+            f"Missing Packing layout score {src_layout.name}->{dst_layout.name} "
+            f"for {src_name}, platform={graph.platform}")
     graph.add_node(pack_node)
 
 def _get_entry_by_name(graph: Graph, src_name: str) -> GraphEntry:
@@ -108,6 +145,10 @@ def _add_node_to_graph(graph: Graph, node: GraphNode, perf: LayoutPerfData) -> N
             if entry.name not in graph.entries:
                 # Add packing node if layout not exists
                 temp_entry = _get_entry_by_name(graph, entry.name)
+                if not _layout_transition_valid(temp_entry, entry.layout, graph.platform):
+                    raise ValueError(
+                        f"Invalid layout transition {temp_entry.layout.name}->{entry.layout.name} "
+                        f"for {temp_entry.name}, shape={temp_entry.tensor.shape}, platform={graph.platform}")
                 _add_pack_node(graph, temp_entry.name, temp_entry.layout, entry.name, entry.layout)
             new_node.inputs[i] = graph.entries[entry.name]
     
@@ -122,6 +163,10 @@ def _add_node_to_graph(graph: Graph, node: GraphNode, perf: LayoutPerfData) -> N
         if entry.is_graph_output() and entry.layout != Layout.NCHW:
             output_layout = Layout.NCHW
             output_name = _make_layout_name(entry.name, output_layout)
+            if not _layout_transition_valid(graph.entries[entry.name], output_layout, graph.platform):
+                raise ValueError(
+                    f"Invalid output layout transition {entry.layout.name}->NCHW "
+                    f"for {entry.name}, shape={entry.tensor.shape}, platform={graph.platform}")
             _add_pack_node(graph, entry.name, entry.layout, output_name, output_layout)
             graph.entries[output_name].set_graph_output()
     
@@ -283,6 +328,11 @@ def _layout_convert(src_graph: Graph, enable_global_layout_convert: bool = True)
     for node in src_graph.nodes.values():
         if not node.op:
             raise ValueError("Node operation must not be None")
+        # Some generic operators do not carry attrs from ONNX conversion.
+        # Make the target explicit before layout scoring so platform-specific
+        # layout rules do not accidentally use the Venus default on ARCS.
+        node.attrs['platform'] = src_graph.platform
+        node.op.attrs['platform'] = src_graph.platform
         perf_list = node.op.get_layout_perf(src_graph.dynamic_args_max)
 
         # 检查是否有满足约束条件的 performance (如 performance <= FORCE_LAYOUT_THRESHOLD)
@@ -297,9 +347,17 @@ def _layout_convert(src_graph: Graph, enable_global_layout_convert: bool = True)
         search_graphs_expand = []
         for perf in active_perf_list:
             for graph in beam_search_graphs:
-                new_graph = graph.clone()
-                _add_node_to_graph(new_graph, node, perf)
-                search_graphs_expand.append(new_graph)
+                try:
+                    new_graph = graph.clone()
+                    _add_node_to_graph(new_graph, node, perf)
+                    search_graphs_expand.append(new_graph)
+                except ValueError as error:
+                    # A layout candidate is invalid for the target transpose
+                    # kernel; retain other beam candidates for fallback.
+                    print(f"Layout candidate skipped for {node.name}: {error}")
+
+        if not search_graphs_expand:
+            raise ValueError(f"No valid layout candidate for node {node.name} on {src_graph.platform}")
 
         beam_search_graphs = _beam_search(search_graphs_expand, beam_size)
 

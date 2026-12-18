@@ -14,7 +14,7 @@ def _remove_parameter_reuse(graph: Graph, remove_entry: List):
     entry_count = dict()
     valid_entry = dict()
     for node in graph.nodes.values():
-        if node.op_type in ['LinearInt', 'Conv2dInt']:
+        if node.op_type in ['LinearInt', 'Conv2dInt', 'ConvTranspose2dInt']:
             for entry in node.inputs:
                 if entry.is_constant and 'weight' in entry.name:
                     entry_count[entry.name] = entry_count.get(entry.name, 0) + 1
@@ -87,8 +87,27 @@ def _label_nodes(graph: Graph, name_list: List[GraphEntry]):
             _label_nodes(graph, next_node.outputs)
 
 def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
-            threshold1: int = 65536, threshold2: int = 65536, threshold3: int = 65536) -> Graph:
-
+             conv_weight_threshold: int = 65536,
+             conv_activate_threshold: int = 65536,
+             matmul_threshold: int = 65536,
+             conv_tile_activate: int = None, conv_tile_weight: int = None,
+             matmul_tile_left: int = None, matmul_tile_right: int = None,
+             split_policy: Dict[str, Dict[str, int]] = None) -> Graph:
+    tile_limits = {
+        "conv_tile_activate": conv_tile_activate,
+        "conv_tile_weight": conv_tile_weight,
+        "matmul_tile_left": matmul_tile_left,
+        "matmul_tile_right": matmul_tile_right,
+    }
+    missing_limits = [name for name, value in tile_limits.items()
+                      if value is None or value <= 0]
+    if missing_limits:
+        raise ValueError(
+            "Missing positive hardware tile limits: "
+            + ", ".join(missing_limits)
+        )
+    if min(conv_weight_threshold, conv_activate_threshold, matmul_threshold) <= 0:
+        raise ValueError("Split thresholds must be positive")
     linearint_flag = False
     new_graph = Graph.clone(ori_graph, is_update=True)
 
@@ -100,7 +119,25 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
     del_node_list = []
     " search big Conv or group Conv for split "
     platform = graph.platform
+    _orig_conv_weight_threshold = conv_weight_threshold
+    _orig_conv_activate_threshold = conv_activate_threshold
+    _orig_matmul_threshold = matmul_threshold
     for node in new_graph.nodes.values():
+        # Restore the global defaults, then apply any node-specific override so
+        # the split decision is local to a single operator instead of leaking to
+        # every operator of the same type.
+        conv_weight_threshold = _orig_conv_weight_threshold
+        conv_activate_threshold = _orig_conv_activate_threshold
+        matmul_threshold = _orig_matmul_threshold
+        if split_policy:
+            _node_policy = split_policy.get(node.name)
+            if _node_policy:
+                conv_weight_threshold = _node_policy.get(
+                    "conv_weight_threshold", conv_weight_threshold)
+                conv_activate_threshold = _node_policy.get(
+                    "conv_activate_threshold", conv_activate_threshold)
+                matmul_threshold = _node_policy.get(
+                    "matmul_threshold", matmul_threshold)
         if node.op_type == "Conv1dInt":
             group = node.attrs["group"]
             stride_w = node.attrs["strides"][0]
@@ -127,21 +164,21 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 if platform == "venus":
                     aligned_kernel = ALIGN16(kernel_n) * kernel_h * kernel_w
                     split_data_size_align = ALIGN8(ch_in) * kernel_h * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = min(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = min(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 elif platform == "arcs":
                     aligned_kernel = ALIGN8(kernel_n) * kernel_h * kernel_w
                     split_data_size_align = ALIGN8(ch_in) * kernel_h * ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
-                    data_limit = 16384
-                    kernel_limit = max(8192, threshold1)
-                    out_limit = max(32768, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 else:
                     aligned_kernel = ALIGN8(kernel_n) * ALIGN2(kernel_h) * kernel_w
                     split_data_size_align = ALIGN4(ch_in) * kernel_h * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 32768
-                    kernel_limit = max(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 split_out_size = ou_c * ou_w * kernel_h
 
                 assert split_data_size_align <= data_limit and aligned_kernel <= kernel_limit, \
@@ -152,21 +189,21 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 if platform == "venus":
                     aligned_kernel = ALIGN2(kernel_n) * aligned_kernel_without_cout
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = min(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = min(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 elif platform == "arcs":
                     aligned_kernel = ALIGN2(kernel_n) * aligned_kernel_without_cout
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
-                    data_limit = 16384
-                    kernel_limit = max(8192, threshold1)
-                    out_limit = max(32768, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 else:
                     aligned_kernel = ALIGN4(kernel_n) * aligned_kernel_without_cout
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = max(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 out_without_h = ou_c * ou_w
                 assert align_input_without_h <= data_limit, "input size of conv1dInt exceeds the size limit."
 
@@ -181,6 +218,8 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 else:
                     channel_out_max = (out_limit // kernel_size_without_cout) & 0xFFFFFFFC
                     channel_out_max = min(channel_out_max, (out_limit // out_size_without_cout) & 0xFFFFFFFC)
+                if channel_out_max <= 0:
+                    raise AssertionError(f"{node.name}: no valid Conv1d split fits hardware limits")
 
                 split_num   = math.ceil(kernel_n / channel_out_max)
 
@@ -279,21 +318,21 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 if platform == "venus":
                     aligned_kernel = ALIGN16(kernel_n) * kernel_h * kernel_w
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = min(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = min(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 elif platform == "arcs":
                     aligned_kernel = ALIGN8(kernel_n) * kernel_h * kernel_w
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
-                    data_limit = 16384
-                    kernel_limit = max(8192, threshold1)
-                    out_limit = max(32768, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 else:
                     aligned_kernel = ALIGN8(kernel_n) * ALIGN2(kernel_h) * kernel_w
                     align_input_without_h = ALIGN4(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 32768
-                    kernel_limit = max(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 # data_size_align_min         = split_data_size_align * kernel_h
 
                 align_input_without_h = calc_expr(str(align_input_without_h), graph.dynamic_args_max) if is_sympy(align_input_without_h) else align_input_without_h
@@ -305,22 +344,22 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 if platform == "venus":
                     aligned_kernel = ALIGN2(kernel_n) * ALIGN8(ch_in) * kernel_h * kernel_w
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = min(32768, threshold1) # Venus only supports external splitting
-                    threshold1 = kernel_limit
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = min(conv_tile_weight, conv_weight_threshold) # Venus only supports external splitting
+                    conv_weight_threshold = kernel_limit
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 elif platform == "arcs":
                     aligned_kernel = ALIGN2(kernel_n) * ALIGN8(ch_in) * kernel_h * kernel_w
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
-                    data_limit = 16384
-                    kernel_limit = max(8192, threshold1)
-                    out_limit = max(32768, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 else:
                     aligned_kernel = ALIGN4(kernel_n) * ALIGN8(ch_in) * kernel_h * kernel_w
                     align_input_without_h = ALIGN8(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = max(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 out_size = ou_c * ou_h * ou_w
                 out_size = calc_expr(str(out_size), graph.dynamic_args_max) if is_sympy(out_size) else out_size
                 align_input_without_h = calc_expr(str(align_input_without_h), graph.dynamic_args_max) if is_sympy(align_input_without_h) else align_input_without_h
@@ -348,6 +387,8 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                         channel_out_max = min((kernel_limit // aligned_kernel_without_cout) & 0xFFFFFFFE, channel_out_max)
                     else:
                         channel_out_max = min((kernel_limit // aligned_kernel_without_cout) & 0xFFFFFFFC, channel_out_max)
+                if channel_out_max <= 0:
+                    raise AssertionError(f"{node.name}: no valid Conv2d split fits hardware limits")
 
                 split_num   = math.ceil(kernel_n / channel_out_max)
 
@@ -455,21 +496,21 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 if platform == "venus":
                     aligned_kernel = ALIGN16(kernel_n) * kernel_h * kernel_w
                     split_data_size_align = ALIGN8(ch_in) * kernel_h * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = min(32768, threshold1)
-                    out_limit = max(65536, threshold1)
+                    data_limit = conv_tile_activate
+                    kernel_limit = min(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 elif platform == "arcs":
                     aligned_kernel = ALIGN8(kernel_n) * kernel_h * kernel_w
                     split_data_size_align = ALIGN8(ch_in) * kernel_h * ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
-                    data_limit = 16384
-                    kernel_limit = max(8192, threshold1)
-                    out_limit = max(32768, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 else:
                     aligned_kernel = ALIGN8(kernel_n) * ALIGN2(kernel_h) * kernel_w
                     split_data_size_align = ALIGN4(ch_in) * kernel_h * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 32768
-                    kernel_limit = max(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
 
                 assert split_data_size_align <= data_limit and aligned_kernel <= kernel_limit, "min h_in of depthwiseConv2d must not exceed limit"
             # common ConvTranspose2dInt
@@ -477,21 +518,21 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 if platform == "venus":
                     aligned_kernel = ALIGN2(kernel_n) * ALIGN8(ch_in) * kernel_h * kernel_w
                     split_data_size_align = ALIGN8(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = min(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = min(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 elif platform == "arcs":
                     aligned_kernel = ALIGN2(kernel_n) * ALIGN8(ch_in) * kernel_h * kernel_w
                     split_data_size_align = ALIGN8(ch_in) * ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
-                    data_limit = 16384
-                    kernel_limit = max(8192, threshold1)
-                    out_limit = max(32768, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = max(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 else:
                     aligned_kernel = ALIGN4(kernel_n) * ALIGN8(ch_in) * kernel_h * kernel_w
                     split_data_size_align = ALIGN8(ch_in) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-                    data_limit = 65536
-                    kernel_limit = min(32768, threshold1)
-                    out_limit = max(65536, threshold2)
+                    data_limit = conv_tile_activate
+                    kernel_limit = min(conv_tile_weight, conv_weight_threshold)
+                    out_limit = max(conv_tile_activate, conv_activate_threshold)
                 out_size = ou_c * ou_h * ou_w
                 out_size = calc_expr(str(out_size), graph.dynamic_args_max) if is_sympy(out_size) else out_size
                 split_data_size_align = calc_expr(str(split_data_size_align), graph.dynamic_args_max) if is_sympy(split_data_size_align) else split_data_size_align
@@ -522,6 +563,8 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                     else:
                         channel_out_max = min(channel_out_max, (out_limit // (ou_w *split_h_out_max)) & 0xFFFFFFFC)
 
+                if channel_out_max <= 0:
+                    raise AssertionError(f"{node.name}: no valid ConvTranspose2d split fits hardware limits")
                 split_num   = math.ceil(kernel_n / channel_out_max)
 
                 if split_num == 1:
@@ -593,13 +636,14 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
 
             split_num = 1
             split_num_right = 1
+            split_L = L
             if platform == "venus":
                 assert weight.dtype in (np.int8, np.int16, np.int32)
                 if weight.dtype == np.int8:
                     left_size_align     = ALIGN4(M) * ALIGN8(N)
                     right_size_align    = ALIGN8(N) * ALIGN4(L)
                     left_size_limit     = 65536
-                    right_size_limit    = threshold3
+                    right_size_limit    = matmul_threshold
                     int8_condition_r    = right_size_align
                     while int8_condition_r > right_size_limit:
                         split_num       += 1
@@ -609,7 +653,7 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                     left_size_align     = ALIGN4(M) * ALIGN2(N)
                     right_size_align    = ALIGN2(N) * ALIGN4(L)
                     left_size_limit     = 32768
-                    right_size_limit    = threshold3
+                    right_size_limit    = matmul_threshold
                     int8_condition_r    = right_size_align
                     while int8_condition_r > right_size_limit:
                         split_num       += 1
@@ -631,7 +675,7 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                     left_size_align     = ALIGN2(M) * ALIGN8(N)
                     right_size_align    = ALIGN8(N) * ALIGN4(L)
                     left_size_limit     = 8192
-                    right_size_limit    = max(16384, threshold3)
+                    right_size_limit    = max(16384, matmul_threshold)
                     int8_condition_r    = right_size_align
                     while int8_condition_r > right_size_limit:
                         split_num       += 1
@@ -641,7 +685,7 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                     left_size_align    = ALIGN2(M) * N
                     right_size_align   = N * ALIGN2(L)
                     left_size_limit    = 2048
-                    right_limit        = max(4096, threshold3)
+                    right_size_limit   = max(4096, matmul_threshold)
                     int8_condition_r    = right_size_align
                     while int8_condition_r > right_size_limit:
                         split_num       += 1
@@ -652,29 +696,29 @@ def op_split(ori_graph: Graph, set_out_dev: bool = False, is_dump: bool = False,
                 if weight.dtype == np.int8:
                     left_size_align     = ALIGN4(M) * ALIGN8(N)
                     right_size_align    = ALIGN8(N) * ALIGN8(L)
-                    left_size_limit     = max(65536, threshold3)
+                    left_size_limit     = max(65536, matmul_threshold)
                     right_size_limit    = 65536
                 elif weight.dtype == np.int16:
                     left_size_align     = ALIGN4(M) * ALIGN8(N)
                     right_size_align    = ALIGN8(N) * ALIGN8(L)
-                    left_size_limit     = max(32768, threshold3)
+                    left_size_limit     = max(32768, matmul_threshold)
                     right_size_limit    = 32768
                 else:
                     left_size_align     = ALIGN4(M) * ALIGN8(N)
                     right_size_align    = ALIGN8(N) * ALIGN8(L)
-                    left_size_limit     = max(16384, threshold3)
+                    left_size_limit     = max(16384, matmul_threshold)
                     right_size_limit    = 16384
 
-                split_right_output_dim = ("transB" in node.attrs and node.attrs["transB"] == 1)
+            split_right_output_dim = ("transB" in node.attrs and node.attrs["transB"] == 1)
 
-                int8_condition_left    = left_size_align
+            if platform not in ("venus", "arcs"):
+                int8_condition_left = left_size_align
                 while int8_condition_left > left_size_limit:
-                    split_num       += 1
-                    split_M         = ALIGN4(math.ceil(M / split_num))
+                    split_num += 1
+                    split_M = ALIGN4(math.ceil(M / split_num))
                     int8_condition_left = split_M * N
 
-                split_num_right = 1
-                int8_condition_right    = right_size_align
+                int8_condition_right = right_size_align
                 while int8_condition_right > right_size_limit:
                     split_num_right += 1
                     if split_right_output_dim:

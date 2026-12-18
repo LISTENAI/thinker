@@ -286,7 +286,8 @@ class Conv1dInt(Operator, ConvLayout):
         kernel_num = weight.shape[0]
         kernel_h = weight.shape[2]
         weight_dims = list(weight.shape[1:])
-        output_dims = list(Y.shape[1:])
+        output_dims = yshape[1:]
+        y_out, y_h = yshape[1:]
         weight_count = int(np.prod(weight_dims))
         active_elements_count = int(np.prod(output_dims))
 

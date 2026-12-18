@@ -1,0 +1,15 @@
+#
+# Copyright (c) 2023 listenai Intelligent Technology (anhui) Co., Ltd.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+orsource "./$(BOARD_DIR)/Kconfig.board"
+orsource "./$(BOARD_DIR)/Kconfig"
+
+menu "LISTENAI CSK"
+rsource "drivers/Kconfig"
+
+rsource "modules/Kconfig"
+
+endmenu

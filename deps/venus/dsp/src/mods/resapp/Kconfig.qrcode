@@ -1,0 +1,7 @@
+config RES_QRCODE_DETECT_ADDR
+    hex "QRCODE detect res address"
+    default 0x3f4000
+
+config RES_QRCODE_DETECT_LENGTH
+    int "QRCODE detect res size"
+    default 783440

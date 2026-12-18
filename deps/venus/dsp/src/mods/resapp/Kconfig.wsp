@@ -1,0 +1,15 @@
+config RES_WSP_ENCODER_ADDR
+	hex "WSP encoder address"
+	default 0x78a000
+
+config RES_WSP_ENCODER_LENGTH
+	int "wSP encoder size"
+	default 3592784
+
+config RES_WSP_DECODER_ADDR
+	hex "WSP decoder address"
+	default 0xaf8000
+
+config RES_WSP_DECODER_LENGTH
+	int "WSP decoder size"
+	default 419904

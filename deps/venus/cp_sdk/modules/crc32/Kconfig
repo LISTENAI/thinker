@@ -1,0 +1,5 @@
+config CRC32
+    bool "Enable crc32"
+    default n
+    help
+        Enable crc32

@@ -1,0 +1,83 @@
+config COMPONENTS
+    bool "Enable component"
+    default n
+    help
+        Enable component
+
+if COMPONENTS
+
+menu "word_evaluation"
+
+config COMPONENT_IPC
+    bool
+    default n
+    help
+        Enable the component of ipc
+
+config COMPONENT_CSP
+    bool "word_evaluation"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_CSPS
+    bool "sentence_evaluation"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_WSP
+    bool "word_evaluation"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_TRANSLATION
+    bool "text translation"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_SPD
+    bool "sitting_posture_detection"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_WAKEUP
+    bool "keyword_wakeup_detection"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_FD
+    bool "face detection"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_THINKER
+    bool "thinker"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_QRCODE
+    bool "qrcode_detection"
+    default n
+    select COMPONENT_IPC
+
+config COMPONENT_DEBUG_STREAM_DATA_CRC32
+    bool "component debug stream data CRC32"
+    default y
+
+config COMPONENT_MEM_SIZE
+    int "component memory size"
+    #(2048 * 1024 +0x9800)
+    default 2136064 if COMPONENT_CSPS
+    # (2048 *1024)
+    default 2097152 if !COMPONENT_CSPS
+
+endmenu
+
+endif
+
+if COMPONENT_WAKEUP
+orsource "wakeup/Kconfig"
+endif
+
+if COMPONENT_CSPS
+orsource "csps/Kconfig"
+endif

@@ -243,17 +243,164 @@ conda activate linger_thinker_env
 
 ```bash
 cd linger
-sh install.sh
 ```
 
-### 5.4 安装 Thinker
 
 ```bash
-cd thinker/tools
-sh install.sh
+cd thinker
 ```
 
-### 5.5 验证安装结果
+
+#### 5.4.1 必需环境
+
+| 类别 | 要求 |
+| --- | --- |
+| 操作系统 | Linux，x86_64 开发环境 |
+| Python | Python 3.10 或更高版本；建议使用项目 Conda 环境中的 Python |
+| Python 构建工具 | `pip`、`setuptools >= 61.0`、`wheel`、`nanobind` |
+| 编译工具 | GCC/G++、CMake、Ninja、Git、`getconf` |
+| C/C++ 编译器 | 需要支持 C++17；当前推荐使用 GCC/G++ 11.4.0 |
+| CMake | `>= 3.20`；建议使用已验证的 CMake 版本 |
+| LLVM/MLIR | LLVM/MLIR `>= 20.1`，且必须是匹配的同一套 SDK |
+
+当前项目的 `requirements.txt` 包含运行时和主要构建依赖。安装前建议先执行：
+
+```bash
+which python
+which python3
+which pip
+which gcc
+which g++
+python --version
+python -m pip --version
+gcc --version
+g++ --version
+cmake --version
+ninja --version
+git --version
+```
+
+确认 `python`、`python3` 和 `pip` 指向同一个 Conda 环境。CMake 编译器也应与预期一致；例如当前推荐环境中的版本为 GCC/G++ 11.4.0。
+
+#### 5.4.2 LLVM/MLIR SDK
+
+默认情况下，安装脚本从项目根目录的以下路径查找 SDK：
+
+```text
+```
+
+至少需要确认以下文件存在：
+
+```text
+```
+
+SDK 还必须包含 LLVM/MLIR 头文件、库文件和 MLIR Python CMake 支持模块。LLVM 和 MLIR 必须来自同一套安装树，不能混用不同版本的系统 LLVM/MLIR 工具。可以执行以下检查：
+
+```bash
+```
+
+
+```bash
+```
+
+
+默认情况下，脚本要求以下文件存在：
+
+```text
+```
+
+
+```bash
+```
+
+指定目录必须满足：
+
+```text
+```
+
+#### 5.4.4 安装步骤
+
+在项目根目录执行：
+
+```bash
+conda activate linger_thinker_cuda12.2
+python -m pip install -r requirements.txt
+python -m pip install nanobind
+```
+
+如果需要明确指定 GCC/G++ 11：
+
+```bash
+```
+
+
+```bash
+```
+
+安装脚本会依次执行以下操作：
+
+1. 检查 LLVM/MLIR SDK 和 Runtime ABI 头文件。
+6. 构建并安装 `pythinker` source distribution。
+
+#### 5.4.5 安装注意事项
+
+- `requirements.txt` 只负责 Python 包；CMake、Ninja、GCC/G++、LLVM/MLIR SDK 和 Runtime ABI 头文件需要单独准备。
+
+  ```bash
+  ```
+
+
+  ```bash
+  ```
+
+- LLVM/MLIR SDK 中的 `llvm-tblgen` 和 `mlir-tblgen` 必须具有执行权限：
+
+  ```bash
+  ```
+
+- 不要使用其他版本的系统 `llvm-tblgen` 或 `mlir-tblgen` 替代 SDK 内工具，否则可能出现 TableGen 或 MLIR 版本不匹配错误。
+- 如果安装失败，建议保存完整日志以便定位：
+
+  ```bash
+  ```
+
+- 安装成功的最后输出应包含：
+
+  ```text
+  ```
+
+### 5.6 其他注意事项
+
+- 安装前必须激活与项目匹配的 Conda 环境，并确认 `python`、`python3` 和 `pip` 来自同一个环境：
+
+  ```bash
+  which python
+  which python3
+  which pip
+  python -c "import sys; print(sys.executable)"
+  python -m pip --version
+  ```
+
+  如果 `python` 指向系统 Python，可能会在 CMake 配置阶段出现 `Could NOT find Python3 (missing: Development.Module)`。建议先执行 `conda activate <env_name>`，再运行安装脚本。
+
+
+  ```bash
+  ```
+
+  如果 SDK 是通过压缩包或其他文件系统复制得到，执行权限可能丢失。可以在仓库根目录执行：
+
+  ```bash
+  ```
+
+  不要使用其他版本的系统 `mlir-tblgen` 替代 SDK 内工具，否则可能出现 `genMnemonicAlias` 字段不存在或 `EnumInfo` 断言失败等 TableGen 错误。
+
+
+  ```bash
+  ```
+
+- 如果执行 `clear` 时提示 `terminals database is inaccessible`，这是终端清屏数据库不可用，与 Thinker 安装无关，不会影响安装流程。
+
+### 5.7 验证安装结果
 
 ```bash
 python

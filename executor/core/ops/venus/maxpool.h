@@ -104,6 +104,17 @@ int32_t maxpool_luna(const tTensor* X, tTensor* Y, tTensor* Temp, PoolAttrs *att
     int32_t input_condition = (luna_quant_ceil(in_c, 3) << 3) * in_h * (luna_quant_ceil(in_w, (3 + log2n_stride_w)) << (3 + log2n_stride_w));
     input_condition = (input_condition <= 64 * 1024) ? 1 : 0;
 
+    // Pack-time sizing evaluates dynamic shapes at their maximum, so a smaller
+    // runtime shape can stop requiring the input split while still holding the
+    // tile-sized workspace.  Track the staging requirement and fall back to the
+    // split path (which needs less) instead of failing.
+    int32_t pool_ws_have = (Temp != NULL && Temp->shape_.ndim_ > 0)
+                               ? (int32_t)Temp->shape_.dims_[0] : 0;
+    int32_t unsplit_ws_need =
+        (X->mem_.type_ == 2 ? 0 : ALIGN4(in_c * in_h * in_w)) +
+        (Y->mem_.type_ == 2 ? 0 : ou_c * ou_h * ou_w * (Y->dtype_ & 0xF));
+    int32_t pool_ws_enough = (unsplit_ws_need <= pool_ws_have) ? 1 : 0;
+
     #if THINKER_PARAM_CHECK
     if (!input_condition && Y->mem_.type_ != 2) {
         return (T_ERR_INVALID_PARA);
@@ -111,7 +122,7 @@ int32_t maxpool_luna(const tTensor* X, tTensor* Y, tTensor* Temp, PoolAttrs *att
     #endif
 
     if (Int8 == X->dtype_) {
-        if (input_condition) {  // No need to split input
+        if (input_condition && pool_ws_enough) {  // No need to split input
             int32_t in_batch_size = in_c * in_h * in_w;
             int32_t ou_batch_size = ou_c * ou_h * ou_w * (Y->dtype_ & 0xF);
             int32_t input_stage_size = X->mem_.type_ == 2 ? 0 : ALIGN4(in_batch_size);
@@ -144,7 +155,8 @@ int32_t maxpool_luna(const tTensor* X, tTensor* Y, tTensor* Temp, PoolAttrs *att
             int32_t tmp_in_h = in_h;
 
             // Calculate optimal split number
-            while ((tmp_in_h * input_limit_without_h > 65536) || ((ou_h % split_num) != 0)) {
+            while ((tmp_in_h * input_limit_without_h > 65536) || ((ou_h % split_num) != 0) ||
+                   (in_c * in_w * tmp_in_h > pool_ws_have)) {
                 split_num += 1;
                 tmp_in_h = (ou_h * s_h) / split_num + k_h - s_h;
                 if ((split_num > in_h) || (split_num > ou_h)) {

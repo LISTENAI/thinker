@@ -26,6 +26,8 @@ from ..resource_packer.venus import (
     pack_shape
 )
 
+RNN_TILE_DMA_RESOURCE_FLAG = 0x80
+
 def serialize_model(graph: Graph, memory_plan: Dict[int, List[int]], device: Device):
     # 打包参数
     param_list, shared_memory_list = pack_param(memory_plan)
@@ -36,6 +38,9 @@ def serialize_model(graph: Graph, memory_plan: Dict[int, List[int]], device: Dev
     
     # 打包操作符
     operator_list, dma_list = pack_operator(graph, memory_plan)
+    resource_flags = 0
+    if any(item[0].obj.size_ == 0 for item in dma_list):
+        resource_flags |= RNN_TILE_DMA_RESOURCE_FLAG
     
     # 打包输入输出
     input_list, output_list = pack_io(graph)
@@ -59,7 +64,8 @@ def serialize_model(graph: Graph, memory_plan: Dict[int, List[int]], device: Dev
         tParameterList(param_list),
         tShapeInferHdr(dy_axis_list, id_pairs_list, scalar_graph),
         tDebugList(tensor_name_list),
-        tDMAList(dma_list)
+        tDMAList(dma_list),
+        resource_flags,
     )
     
     return packed_model

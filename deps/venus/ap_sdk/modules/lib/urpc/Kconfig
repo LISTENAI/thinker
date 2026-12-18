@@ -1,0 +1,5 @@
+config URPC
+    bool "enable urpc"
+    default y
+    help 
+        enable urpc

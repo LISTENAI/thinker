@@ -1,0 +1,22 @@
+set_ifndef(XTENSA_TOOLCHAIN_PATH "$ENV{XTENSA_TOOLCHAIN_PATH}")
+if(NOT XTENSA_TOOLCHAIN_PATH)
+    message(FATAL_ERROR "XTENSA_TOOLCHAIN_PATH is not set")
+elseif(NOT EXISTS ${XTENSA_TOOLCHAIN_PATH})
+    message(FATAL_ERROR "XTENSA_TOOLCHAIN_PATH not found: \"${XTENSA_TOOLCHAIN_PATH}\"")
+endif()
+
+message("Using XTENSA_TOOLCHAIN_PATH: ${XTENSA_TOOLCHAIN_PATH}")
+
+set(TOOLCHAIN_HOME ${XTENSA_TOOLCHAIN_PATH}/XtensaTools)
+
+set(CROSS_COMPILE_TARGET xt)
+set(CROSS_COMPILE ${TOOLCHAIN_HOME}/bin/${CROSS_COMPILE_TARGET}-)
+
+set(CMAKE_C_COMPILER ${CROSS_COMPILE}clang)
+set(CMAKE_CXX_COMPILER ${CROSS_COMPILE}clang++)
+set(CMAKE_LINKER ${CROSS_COMPILE}ld)
+set(CMAKE_OBJCOPY ${CROSS_COMPILE}objcopy)
+
+function(set_link_script target link_script)
+    target_link_options(${target} PRIVATE -mlsp=${link_script})
+endfunction()

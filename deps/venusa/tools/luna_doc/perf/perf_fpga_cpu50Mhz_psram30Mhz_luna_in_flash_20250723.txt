@@ -1,0 +1,360 @@
+DBG:PSRAM CLOCK: 30000000
+DBG:PSRAM TCEM parameter: 210
+DBG:PSRAM TCPH parameter: 4
+DBG:PSRAM priority parameter: 0x0
+DBG:
+
+
+GOOD DIE
+
+
+
+DBG:Vendor ID: 0xd;     Dev ID: 0x3
+DBG:PSRAM Density -> 128M bit
+DBG:Write dummy: 1
+DBG:MR0: 0x20
+DBG:MR1: 0x8d
+DBG:MR2: 0xdd
+DBG:MR3: 0xa0
+DBG:MR4: 0x0
+DBG:MR6: 0x0
+DBG:MR8: 0x5
+DBG:Hello world
+DBG:loop = 0
+
+DBG:======================================> luna_vector_perf
+
+DBG:type, name, macs, loads(bytes), cost-clock(cycles), local-clock(cycles), speedup ratio(macs/cycle*100), params
+
+DBG:vector, luna_add_i8i8o8, 16384, 16384, 10444, 0, 156, size=16384
+
+DBG:vector, luna_add_i8i8o16, 16384, 16384, 7428, 0, 220, size=16384
+
+DBG:vector, luna_add_i16i16o8, 16384, 32768, 9483, 0, 172, size=16384
+
+DBG:vector, luna_add_i16i16o16, 16384, 32768, 9027, 0, 181, size=16384
+
+DBG:vector, luna_add_i16i16o32, 16384, 32768, 9485, 0, 172, size=16384
+
+DBG:vector, luna_add_i32i32o8, 16384, 65536, 10891, 0, 150, size=16384
+
+DBG:vector, luna_add_i32i32o16, 16384, 65536, 11066, 0, 148, size=16384
+
+DBG:vector, luna_add_i32i32o32, 16384, 65536, 11083, 0, 147, size=16384
+
+DBG:vector, luna_mul_i8i8o8, 16384, 16384, 6677, 0, 245, size=16384
+
+DBG:vector, luna_mul_i8i8o16, 16384, 16384, 7028, 0, 233, size=16384
+
+DBG:vector, luna_mul_i16i16o8, 16384, 32768, 9080, 0, 180, size=16384
+
+DBG:vector, luna_mul_i16i16o16, 16384, 32768, 8362, 0, 195, size=16384
+
+DBG:vector, luna_mul_i16i16o32, 16384, 32768, 9059, 0, 180, size=16384
+
+DBG:vector, luna_mul_i32i32o8, 16384, 65536, 10149, 0, 161, size=16384
+
+DBG:vector, luna_mul_i32i32o16, 16384, 65536, 10541, 0, 155, size=16384
+
+DBG:vector, luna_mul_i32i32o32, 16384, 65536, 10410, 0, 157, size=16384
+
+DBG:vector, luna_scale_i8i8o8, 16384, 16384, 6841, 0, 239, size=16384
+
+DBG:vector, luna_scale_i8i8o16, 16384, 16384, 7057, 0, 232, size=16384
+
+DBG:vector, luna_scale_i16i16o8, 16384, 32768, 9144, 0, 179, size=16384
+
+DBG:vector, luna_scale_i16i16o16, 16384, 32768, 8498, 0, 192, size=16384
+
+DBG:vector, luna_scale_i16i16o32, 16384, 32768, 9195, 0, 178, size=16384
+
+DBG:vector, luna_scale_i32i32o8, 16384, 65536, 10284, 0, 159, size=16384
+
+DBG:vector, luna_scale_i32i32o16, 16384, 65536, 10539, 0, 155, size=16384
+
+DBG:vector, luna_scale_i32i32o32, 16384, 65536, 10375, 0, 157, size=16384
+
+DBG:vector, luna_dot_prod_i8i8o8, 16384, 16384, 4813, 0, 340, size=16384
+
+DBG:vector, luna_dot_prod_i8i8o16, 16384, 16384, 4741, 0, 345, size=16384
+
+DBG:vector, luna_dot_prod_i8i8o32, 16384, 16384, 4741, 0, 345, size=16384
+
+DBG:vector, luna_dot_prod_i16i16o8, 16384, 32768, 5829, 0, 281, size=16384
+
+DBG:vector, luna_dot_prod_i16i16o16, 16384, 32768, 5495, 0, 298, size=16384
+
+DBG:vector, luna_dot_prod_i16i16o32, 16384, 32768, 5817, 0, 281, size=16384
+
+DBG:vector, luna_dot_prod_i32i32o8, 16384, 65536, 7704, 0, 212, size=16384
+
+DBG:vector, luna_dot_prod_i32i32o16, 16384, 65536, 7194, 0, 227, size=16384
+
+DBG:vector, luna_dot_prod_i32i32o32, 16384, 65536, 7617, 0, 215, size=16384
+
+DBG:vector, luna_vector_sum_i8o8, 16384, 16384, 7903, 0, 207, size=16384
+
+DBG:vector, luna_vector_sum_i8o16, 16384, 16384, 7904, 0, 207, size=16384
+
+DBG:vector, luna_vector_sum_i8o32, 16384, 16384, 7938, 0, 206, size=16384
+
+DBG:vector, luna_vector_sum_i16o8, 16384, 32768, 12015, 0, 136, size=16384
+
+DBG:vector, luna_vector_sum_i16o16, 16384, 32768, 11573, 0, 141, size=16384
+
+DBG:vector, luna_vector_sum_i16o32, 16384, 32768, 12018, 0, 136, size=16384
+
+DBG:vector, luna_vector_sum_i32o8, 16384, 65536, 19853, 0, 82, size=16384
+
+DBG:vector, luna_vector_sum_i32o16, 16384, 65536, 19409, 0, 84, size=16384
+
+DBG:vector, luna_vector_sum_i32o32, 16384, 65536, 19889, 0, 82, size=16384
+
+DBG:vector, luna_scale_add_i8i8o8, 16384, 16384, 7138, 0, 229, size=16384
+
+DBG:vector, luna_scale_add_i8i8o16, 16384, 16384, 7243, 0, 226, size=16384
+
+DBG:vector, luna_scale_add_i16i16o8, 16384, 32768, 9421, 0, 173, size=16384
+
+DBG:vector, luna_scale_add_i16i16o16, 16384, 32768, 9105, 0, 179, size=16384
+
+DBG:vector, luna_scale_add_i16i16o32, 16384, 32768, 9421, 0, 173, size=16384
+
+DBG:vector, luna_scale_add_i32i32o8, 16384, 65536, 10890, 0, 150, size=16384
+
+DBG:vector, luna_scale_add_i32i32o16, 16384, 65536, 11071, 0, 147, size=16384
+
+DBG:vector, luna_scale_add_i32i32o32, 16384, 65536, 11090, 0, 147, size=16384
+
+DBG:vector, luna_cmp_vv_i8i8o8, 16384, 16384, 5242, 0, 312, size=16384
+
+DBG:vector, luna_cmp_vv_i16i16o16, 16384, 32768, 6340, 0, 258, size=16384
+
+DBG:vector, luna_cmp_vv_i32i32o32, 16384, 65536, 8226, 0, 199, size=16384
+
+DBG:vector, luna_cmp_vs_i8i8o8, 16384, 16384, 5117, 0, 320, size=16384
+
+DBG:vector, luna_cmp_vs_i16i16o16, 16384, 32768, 6391, 0, 256, size=16384
+
+DBG:vector, luna_cmp_vs_i32i32o32, 16384, 65536, 8193, 0, 199, size=16384
+
+DBG:vector, luna_max_i8o32, 16384, 16384, 4332, 0, 378, size=16384
+
+DBG:vector, luna_max_i16o32, 16384, 32768, 4518, 0, 362, size=16384
+
+DBG:vector, luna_max_i32o32, 16384, 65536, 7364, 0, 222, size=16384
+
+DBG:vector, luna_min_i8o32, 16384, 16384, 4435, 0, 369, size=16384
+
+DBG:vector, luna_min_i16o32, 16384, 32768, 4401, 0, 372, size=16384
+
+DBG:vector, luna_min_i32o32, 16384, 65536, 7434, 0, 220, size=16384
+
+DBG:vector, luna_div_i32i32o32, 16384, 65536, 36176, 0, 45, size=16384
+
+DBG:vector, luna_div_scalar_i32i32o32, 16384, 65536, 29343, 0, 55, size=16384
+
+DBG:vector, luna_sqrt_i32o32, 16384, 65536, 40729, 0, 40, size=16384
+
+DBG:vector, luna_sqrt_rcp_i32o32, 16384, 65536, 40966, 0, 39, size=16384
+
+DBG:vector, luna_clx_mul_i32i32o8, 16384, 65536, 12118, 0, 135, size=16384
+
+DBG:vector, luna_clx_mul_i32i32o16, 16384, 65536, 11353, 0, 144, size=16384
+
+DBG:vector, luna_clx_mul_i32i32o32, 16384, 65536, 11354, 0, 144, size=16384
+
+DBG:vector, luna_clx_conj_mul_i32i32o32, 16384, 65536, 11797, 0, 138, size=16384
+
+DBG:vector, luna_clx_mul_real_i32i32o8, 16384, 65536, 11830, 0, 138, size=16384
+
+DBG:vector, luna_clx_mul_real_i32i32o16, 16384, 65536, 12391, 0, 132, size=16384
+
+DBG:vector, luna_clx_mul_real_i32i32o32, 16384, 65536, 11993, 0, 136, size=16384
+
+DBG:vector, luna_clx_mul_out_real_i32i32o32, 16384, 65536, 18511, 0, 88, size=16384
+
+DBG:vector, luna_clx_mul_out_real_i32i32o64, 16384, 65536, 18448, 0, 88, size=16384
+
+DBG:vector, luna_conjugate_i8o8, 16384, 16384, 5692, 0, 287, size=16384
+
+DBG:vector, luna_conjugate_i8o16, 16384, 16384, 7186, 0, 227, size=16384
+
+DBG:vector, luna_conjugate_i16o8, 16384, 32768, 7476, 0, 219, size=16384
+
+DBG:vector, luna_conjugate_i16o16, 16384, 32768, 6713, 0, 244, size=16384
+
+DBG:vector, luna_conjugate_i16o32, 16384, 32768, 9653, 0, 169, size=16384
+
+DBG:vector, luna_conjugate_i32o8, 16384, 65536, 9212, 0, 177, size=16384
+
+DBG:vector, luna_conjugate_i32o16, 16384, 65536, 10099, 0, 162, size=16384
+
+DBG:vector, luna_conjugate_i32o32, 16384, 65536, 8837, 0, 185, size=16384
+
+DBG:vector, luna_conjugate_i32o64, 16384, 65536, 13258, 0, 123, size=16384
+
+DBG:vector, luna_power_spectrum_i32o32, 16384, 65536, 18510, 0, 88, size=16384
+
+DBG:vector, luna_power_spectrum_i32o64, 16384, 65536, 18512, 0, 88, size=16384
+
+DBG:======================================> luna_matrix_perf
+
+DBG:type, name, macs, loads(bytes), cost-clock, local-clock, speedup ratio(macs/cycle*100), params
+
+DBG:matrix, luna_mat_mul_i8i8o8, 16777216, 98304, 93290, 0, 17983, row=256 col=128 col2=512
+
+DBG:matrix, luna_split_mat_mul_bias_i8i8i32o8, 16777216, 98304, 93369, 0, 17968, row=256 col=128 col2=512
+
+DBG:matrix, luna_split_mat_mul_bias_i4i8i32o8, 16777216, 98304, 92940, 0, 18051, row=256 col=128 col2=512
+
+DBG:matrix, luna_split_mat_mul_bias_i8i8i32o8_flash, 16777216, 98304, 229092, 0, 7323, row=256 col=128 col2=512
+
+DBG:matrix, luna_split_mat_mul_bias_i4i8i32o8_flash, 16777216, 98304, 160696, 0, 10440, row=256 col=128 col2=512
+
+DBG:matrix, luna_split_mat_mul_bias_i8i8i32o8_psram, 16777216, 98304, 121925, 0, 13760, row=256 col=128 col2=512
+
+DBG:matrix, luna_split_mat_mul_bias_i4i8i32o8_psram, 16777216, 98304, 106885, 0, 15696, row=256 col=128 col2=512
+
+DBG:matrix, luna_mat_trans_i8o8, 32768, 32768, 10119, 0, 323, row=256 col=128
+
+DBG:matrix, luna_mat_trans_i16o16, 32768, 65536, 9309, 0, 352, row=256 col=128
+
+DBG:======================================> luna_fft_perf
+
+DBG:type, name, macs, loads(bytes), cost-clock(cycles), locol-clock(cycles), speedup ratio(macs/cycle*100), params
+
+DBG:fft, luna_cfft64_i32o32, 64, 256, 10685, 0, 0, size=64
+
+DBG:fft, luna_cfft128_i32o32, 128, 512, 11825, 0, 1, size=128
+
+DBG:fft, luna_cfft256_i32o32, 256, 1024, 13152, 0, 1, size=256
+
+DBG:fft, luna_cfft512_i32o32, 512, 2048, 15192, 0, 3, size=512
+
+DBG:fft, luna_cfft1024_i32o32, 1024, 4096, 19401, 0, 5, size=1024
+
+DBG:fft, luna_cifft64_i32o32, 64, 256, 10651, 0, 0, size=64
+
+DBG:fft, luna_cifft128_i32o32, 128, 512, 11833, 0, 1, size=128
+
+DBG:fft, luna_cifft256_i32o32, 256, 1024, 13157, 0, 1, size=256
+
+DBG:fft, luna_cifft512_i32o32, 512, 2048, 15197, 0, 3, size=512
+
+DBG:fft, luna_cifft1024_i32o32, 1024, 4096, 19408, 0, 5, size=1024
+
+DBG:======================================> luna_conv_perf
+
+DBG:type, name, macs, loads(bytes), cost-clock(cycles), locol-clock(cycles), speedup ratio(macs/cycle*100), params
+
+DBG:conv, luna_conv2d_i8i8o8, 15261696, 61568, 77736, 0, 19632, input_c=64 input_h=20 input_w=48 output_c=32 output_h=18 output_w=46 weight_h=3 weight_w=3 stride_h=1 stride_w=1 padding_h=0 padding_w=0
+
+DBG:conv, luna_conv2d_i8i4o8, 15261696, 61568, 77734, 0, 19633, input_c=64 input_h=20 input_w=48 output_c=32 output_h=18 output_w=46 weight_h=3 weight_w=3 stride_h=1 stride_w=1 padding_h=0 padding_w=0
+
+DBG:conv, luna_conv2d_i8i8o8_flash, 15261696, 61568, 155125, 0, 9838, input_c=64 input_h=20 input_w=48 output_c=32 output_h=18 output_w=46 weight_h=3 weight_w=3 stride_h=1 stride_w=1 padding_h=0 padding_w=0
+
+DBG:conv, luna_conv2d_i8i4o8_flash, 15261696, 61568, 116729, 0, 13074, input_c=64 input_h=20 input_w=48 output_c=32 output_h=18 output_w=46 weight_h=3 weight_w=3 stride_h=1 stride_w=1 padding_h=0 padding_w=0
+
+DBG:conv, luna_conv2d_i8i8o8_psram, 15261696, 61568, 94466, 0, 16155, input_c=64 input_h=20 input_w=48 output_c=32 output_h=18 output_w=46 weight_h=3 weight_w=3 stride_h=1 stride_w=1 padding_h=0 padding_w=0
+
+DBG:conv, luna_conv2d_i8i4o8_psram, 15261696, 61568, 86075, 0, 17730, input_c=64 input_h=20 input_w=48 output_c=32 output_h=18 output_w=46 weight_h=3 weight_w=3 stride_h=1 stride_w=1 padding_h=0 padding_w=0
+
+DBG:======================================> luna_misc_perf
+
+DBG:type, name, macs, loads(bytes), cost-clock(cycles), local-clock(cycles), speedup ratio(macs/cycle*100), params
+
+DBG:misc, luna_memcpy_i8o8, 16384, 16384, 1170, 0, 1400, size=16384
+
+DBG:misc, luna_memset_i8o8, 16384, 16384, 1158, 0, 1414, size=16384
+
+DBG:misc, luna_memset_i16o16, 16384, 32768, 1662, 0, 985, size=16384
+
+DBG:misc, luna_memset_i32o32, 16384, 65536, 2682, 0, 610, size=16384
+
+DBG:misc, luna_relu_i8o8, 16384, 16384, 4234, 0, 386, size=16384
+
+DBG:misc, luna_relu_i8o16, 16384, 16384, 5424, 0, 302, size=16384
+
+DBG:misc, luna_relu_i8o32, 16384, 16384, 6446, 0, 254, size=16384
+
+DBG:misc, luna_relu_i16o8, 16384, 32768, 5416, 0, 302, size=16384
+
+DBG:misc, luna_relu_i16o16, 16384, 32768, 5183, 0, 316, size=16384
+
+DBG:misc, luna_relu_i16o32, 16384, 32768, 6747, 0, 242, size=16384
+
+DBG:misc, luna_relu_i32o8, 16384, 65536, 5802, 0, 282, size=16384
+
+DBG:misc, luna_relu_i32o16, 16384, 65536, 6392, 0, 256, size=16384
+
+DBG:misc, luna_relu_i32o32, 16384, 65536, 5946, 0, 275, size=16384
+
+DBG:misc, luna_prelu_i8o8, 16384, 16384, 4490, 0, 364, size=16384
+
+DBG:misc, luna_prelu_i8o16, 16384, 16384, 5422, 0, 302, size=16384
+
+DBG:misc, luna_prelu_i8o32, 16384, 16384, 6450, 0, 254, size=16384
+
+DBG:misc, luna_prelu_i16o8, 16384, 32768, 5340, 0, 306, size=16384
+
+DBG:misc, luna_prelu_i16o16, 16384, 32768, 5098, 0, 321, size=16384
+
+DBG:misc, luna_prelu_i16o32, 16384, 32768, 6749, 0, 242, size=16384
+
+DBG:misc, luna_prelu_i32o8, 16384, 65536, 5985, 0, 273, size=16384
+
+DBG:misc, luna_prelu_i32o16, 16384, 65536, 6580, 0, 248, size=16384
+
+DBG:misc, luna_prelu_i32o32, 16384, 65536, 6122, 0, 267, size=16384
+
+DBG:misc, luna_relux_i8o8, 16384, 16384, 4491, 0, 364, size=16384
+
+DBG:misc, luna_relux_i16o8, 16384, 32768, 5418, 0, 302, size=16384
+
+DBG:misc, luna_relux_i32o8, 16384, 65536, 5798, 0, 282, size=16384
+
+DBG:misc, luna_sigmoid_i32o32, 16384, 65536, 6723, 0, 243, size=16384
+
+DBG:misc, luna_tanh_i32o32, 16384, 65536, 6724, 0, 243, size=16384
+
+DBG:misc, luna_swish_i32o32, 16384, 65536, 6721, 0, 243, size=16384
+
+DBG:misc, luna_gelu_i32o32, 16384, 65536, 6722, 0, 243, size=16384
+
+DBG:misc, luna_exp_i32o32, 16384, 65536, 16345, 0, 100, size=16384
+
+DBG:======================================> luna_mem_perf
+
+DBG:type, name, macs, loads(bytes), cost-clock(cycles), local-clock(cycles), bw(bytes/s), params
+
+DBG:mem, memcpy_libc flash->share, 16384, 16384, 147009, 0, 5572448, size=16384
+
+DBG:mem, memcpy_dma_ch0 flash->share, 16384, 16384, 71610, 0, 11439743, size=16384
+
+DBG:mem, memcpy_dma_ch5 flash->share, 16384, 16384, 71670, 0, 11430166, size=16384
+
+DBG:mem, memcpy_libc share->share, 16384, 16384, 10058, 0, 81447600, size=16384
+
+DBG:mem, memcpy_dma_ch0 share->share, 16384, 16384, 10515, 0, 77907752, size=16384
+
+DBG:mem, memcpy_dma_ch5 share->share, 16384, 16384, 10016, 0, 81789136, size=16384
+
+DBG:mem, memcpy_libc psram->share, 16384, 16384, 148714, 0, 5508560, size=16384
+
+DBG:mem, memcpy_dma_ch0 psram->share, 16384, 16384, 16992, 0, 48210924, size=16384
+
+DBG:mem, memcpy_dma_ch5 psram->share, 16384, 16384, 16494, 0, 49666544, size=16384
+
+DBG:mem, memcpy_psram2share psram->share, 16384, 16384, 15529, 0, 52752912, size=16384
+
+DBG:mem, memcpy_libc share->psram, 16384, 16384, 31994, 0, 25604800, size=16384
+
+DBG:mem, memcpy_dma_ch0 share->psram, 16384, 16384, 16430, 0, 49860012, size=16384
+
+DBG:mem, memcpy_dma_ch5 share->psram, 16384, 16384, 15933, 0, 51415300, size=16384
+
+DBG:mem, memset_libc share, 16384, 16384, 5148, 0, 159129760, size=16384
+
+DBG:mem, memset_libc psram, 16384, 16384, 14453, 0, 56680272, size=16384
+

@@ -25,10 +25,10 @@
 
 - 已按 `./thinker_build.md` 安装 `tvalidator` 命令行工具。
 - Python 环境中已安装 Linger，并能够正常导入 `linger.checker.OnnxRunner`。
-- 如需复用已有仿真动态库，请先完成 `./thinker_compile.md` 中的编译流程，得到 `bin/libthinker.so`。
+- 如需复用已有仿真动态库，请先完成 `./thinker_compile.md` 中的编译流程，得到 `executor/libs/<平台>/linux64/libthinker.so`。
 - 如需手动指定输入，请提前准备 `.npy` 文件，且顺序与 ONNX 模型输入顺序一致。
 
-如果不传 `-l/--lib_path`，工具会在当前工作目录下删除并重建 `build` 目录，然后自动编译 `bin/libthinker.so`。因此推荐在 Thinker 仓库根目录执行该命令。
+建议先使用 `scripts/x86_linux.sh` 构建，再通过 `-l/--lib_path` 显式指定 `executor/libs/<平台>/linux64/libthinker.so`。下文示例使用 `venusa`，验证其它平台时需替换为对应目录。旧版工具的自动构建流程可能仍查找 `bin/libthinker.so`，与当前库输出目录不一致。
 
 ## 3. 命令格式
 
@@ -62,7 +62,7 @@ tvalidator [options]
 ```bash
 tvalidator \
   -g model/track_id/model.onnx \
-  -l bin/libthinker.so
+  -l executor/libs/venusa/linux64/libthinker.so
 ```
 
 ### 4.2 使用手动打包的资源文件进行验证
@@ -73,7 +73,7 @@ tvalidator \
 tvalidator \
   -g model/track_id/model.onnx \
   -r model/track_id/model.bin \
-  -l bin/libthinker.so
+  -l executor/libs/venusa/linux64/libthinker.so
 ```
 
 ### 4.3 使用固定输入进行可复现对比
@@ -84,7 +84,7 @@ tvalidator \
 tvalidator \
   -g model/track_id/model.onnx \
   -r model/track_id/model.bin \
-  -l bin/libthinker.so \
+  -l executor/libs/venusa/linux64/libthinker.so \
   -i data/input_0.npy data/input_1.npy
 ```
 
@@ -96,7 +96,7 @@ tvalidator \
 tvalidator \
   -g model/track_id/model.onnx \
   -r model/track_id/model.bin \
-  -l bin/libthinker.so \
+  -l executor/libs/venusa/linux64/libthinker.so \
   --cfg seq_len=32:384:32,yinsu_len=1:80:1
 ```
 
@@ -108,7 +108,7 @@ tvalidator \
 tvalidator -g model/track_id/model.onnx
 ```
 
-此模式会重建 `./build` 并编译 `bin/libthinker.so`，首次运行耗时通常会更长。
+此模式涉及工具内部的自动构建流程；当前推荐使用显式 `-l` 参数，以避免旧版工具查找 `bin/libthinker.so` 与新输出目录不一致的问题。
 
 ## 5. 输出目录和中间文件
 
@@ -161,6 +161,6 @@ workspace/model/
 ## 7. 调试建议
 
 - 建议优先固定输入文件，避免随机输入造成问题难以复现。
-- 如果想进一步与真实芯片平台对齐，可在板端使用相同输入并开启 `DTHINKER_RESULT_CRC_PRINT=ON`，通过 CRC 快速定位差异层。
+- 如果想进一步与真实芯片平台对齐，可在板端使用相同输入并开启 `DTHINKER_RESULT_CRC_PRINT=ON`，通过 CRC 快速定位差异层；自动化芯片端与仿真端 CRC 比对见 [`./thinker_chipcheck.md`](./thinker_chipcheck.md)。
 - 若模型包含动态 shape，建议先用一组较小但稳定的 shape 组合完成首轮验证，再逐步扩大验证范围。
 - 当你只是想做自动化一致性检查时，优先使用 `tvalidator`；当你需要对比板端与仿真端时，再结合 `./thinker_performance.md` 中的 CRC 调试开关使用。

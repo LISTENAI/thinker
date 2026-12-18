@@ -1,0 +1,30 @@
+menu "codec"
+
+choice
+    prompt "select the way of speak pa"
+    default SPEAK_PA_CTRL_PB5
+
+    config SPEAK_PA_CTRL_PB5
+        bool "use PB5 to control pa of speak"
+
+    config SPEAK_PA_CTRL_PA2
+        bool "use PA2 to control pa of speak"
+
+    config SPEAK_PA_CTRL_PA18
+        bool "use PA18 to control pa of speak"
+
+endchoice
+
+config CODEC_CSK_ADCPDM_RXCFG_MIXED
+    bool "use mixed mode to receive data from codec"
+    default n
+
+config MIC_ADC_BLK_PER_SAMPS
+    int "adc block per samps"
+    default 160
+
+config MIC_ADC_TDM_CHNS
+    int "adc tdm chns"
+    default 1
+
+endmenu

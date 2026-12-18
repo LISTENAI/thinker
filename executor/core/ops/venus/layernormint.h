@@ -325,7 +325,7 @@ int32_t layernormalint_venus(const tTensor *X, const tTensor *W, const tTensor *
     THINKER_RET_CHECK(API_LIB(mul_q31_int32)(p_y1, p_weight, p_y2, T, 0), "luna_mul_q15_int32");
 		THINKER_RET_CHECK(API_LIB(add_q31_int8)(p_y2, p_beta, p_dst_once, T, shift), "luna_add_q31_int8");
 		if (output_stage != NULL) {
-      opi_psram_cpy_out(p_dst + i * T, output_stage, T * Y->byte_);
+      memcpy(p_dst + i * T, output_stage, T * Y->byte_);
     }
 	}
 

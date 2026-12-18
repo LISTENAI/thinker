@@ -1,0 +1,3 @@
+zephyr_library_sources(gcl_scanocr.c gcl_scanocr_stream.c)
+zephyr_include_directories(include)
+zephyr_library_include_directories(private_include)

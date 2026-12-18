@@ -1,0 +1,5 @@
+config THINKER_LIB
+    bool "Enable thinker lib"
+    default n
+    help
+        Enable thinker lib

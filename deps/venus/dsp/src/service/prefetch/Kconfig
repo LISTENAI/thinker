@@ -1,0 +1,55 @@
+menu "prefetch"
+
+config PREFETCH_MANAGER
+    bool "prefetch manager"
+    default y
+
+if PREFETCH_MANAGER
+
+config PREFETCH_BUFFER_SIZE
+    int "prefetch buffer size"
+    default 4730880
+
+
+config OCR_RESOURCE_NAND_ADDR
+    hex "The address of the ocr resource in nandflash"
+    default 0x6200000
+
+
+config XTTS_RESOURCE_NAND_ADDR
+    hex "The address of the xtts resource in nandflash"
+    default 0x6700000
+
+
+config TRANS_RESOURCE_NAND_ADDR
+    hex "The address of the translation resource in nandflash"
+    default 0x6e00000
+
+config TRANS_EMB_RESOURCE_NAND_ADDR
+    hex "The address of the translation emb resource in nandflash"
+    default 0x6b00000
+
+config WSP_RESOURCE_IN_NAND
+    bool "wsp resource in nand"
+    default n
+
+config WSP_DECODER_RES_NAND_ADDR
+    hex "The address of the wsp decoder resource in nandflash"
+    default 0x6f00000
+
+config WSP_ENCODER_RES_NAND_ADDR
+    hex "The address of the wsp encoder resource in nandflash"
+    default 0x7000000
+
+config WSP_ENCODER_RES_NAND_SIZE
+    hex "The size of the wsp encoder partition size in nandflash"
+    default 0x100000
+
+config WSP_DECODER_RES_NAND_SIZE
+    hex "The size of the wsp decoder partition size in nandflash"
+    default 0x100000
+
+endif
+
+
+endmenu

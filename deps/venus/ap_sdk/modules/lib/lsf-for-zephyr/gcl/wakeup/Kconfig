@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config WAKEUP_IPC_THREAD_STACK
+	int "Voice wake-up IPC task stack size"
+	default 1024

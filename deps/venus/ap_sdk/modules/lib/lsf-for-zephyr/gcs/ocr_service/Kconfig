@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config CAM_DEFAULT_X_SHIFT
+	int "Camera Default x Shift"
+	default 32
+
+config CAM_DEFAULT_Y_SHIFT
+	int "Camera Default y Shift"
+	default 48
+
+config CAM_DEFAULT_HEIGHT
+	int "Camera Default Height"
+	default 180
+
+config CAM_DEFAULT_WIDTH
+	int "Camera Default Width"
+	default 128
+
+config CAM_DEFAULT_HANDMODE
+	int "Camera Default Handmode"
+	default 0
+	help
+		0 is right, 1 is left
+
+config CAM_COOR_VERSION
+	int "Camera coor version"
+	default 1
+	
+config CAM_BRIGHTNESS
+	int "camera brightness"
+	default 36
+
+config GCS_OCR_WORKQ_STACK_SIZE
+	int "GCS OCR workq stack size"
+	default 2048
+

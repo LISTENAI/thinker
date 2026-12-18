@@ -1,0 +1,70 @@
+config DEBUG
+    bool "Enable DEBUG"
+    default y
+    help
+        Enable DEBUG
+
+config VENUS_LOG_TASK
+    bool "venus log use task"
+    default y
+    help
+        enus log use task
+
+config VENUS_LOG_TASK_PRIO
+    int "venus log task priority"
+    depends on VENUS_LOG_TASK
+    default 0
+    help
+        venus log task priority
+
+choice
+    prompt "select venus log level"
+
+    config VENUS_LOG_LEVEL_INFO
+        bool "venus log level info"
+    config VENUS_LOG_LEVEL_NONE
+        bool "venus log level none"
+    config VENUS_LOG_LEVEL_ERROR
+        bool "venus log level error"
+    config VENUS_LOG_LEVEL_WARN
+        bool "venus log level warn"
+    config VENUS_LOG_LEVEL_DEBUG
+        bool "venus log level debug"
+    config VENUS_LOG_LEVEL_VERBOSE
+        bool "venus log level verbose"
+endchoice
+
+config VENUS_LOG_BUFFER_SIZE
+    int "venus log buffer size"
+    depends on VENUS_LOG_TASK
+    default 6144
+    help 
+        venus log buffer size
+
+config VENUS_LOG_TIMESTAMP
+    bool "Enable venus log timestamp"
+    default n
+    help
+        Enable venus log timestamp
+
+config VENUS_LOG_OUTPUT_COLOR
+    bool "Enable venus log color"
+    default n
+    help
+        Enable venus log color
+
+config VENUS_LOG_OUTPUT_TAG
+    bool "Enable venus log tag"
+    default n
+
+config VENUS_LOG_OUTPUT_LEVEL
+    bool "Enable venus log level"
+    default n
+
+config VENUS_LOG_PRETTY
+    bool "Enable venus log pretty"
+    default y
+    imply VENUS_LOG_TIMESTAMP
+    imply VENUS_LOG_OUTPUT_COLOR
+    imply VENUS_LOG_OUTPUT_TAG
+    imply VENUS_LOG_OUTPUT_LEVEL

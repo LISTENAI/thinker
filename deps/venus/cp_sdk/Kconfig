@@ -1,0 +1,3 @@
+rsource "modules/Kconfig"
+rsource "services/Kconfig"
+rsource "libs/Kconfig"

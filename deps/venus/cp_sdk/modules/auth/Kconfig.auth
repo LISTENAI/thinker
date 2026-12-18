@@ -1,0 +1,6 @@
+# Copyright (c) 2022 LISTENAI Corporation
+# SPDX-License-Identifier: Apache-2.0
+
+config AUTH
+	bool "auth support"
+	default n

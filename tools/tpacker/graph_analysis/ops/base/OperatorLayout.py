@@ -55,6 +55,18 @@ class BaseLayout(object):
             perf_ncwh.outputs_layout.append(Layout.NCWH)
         perfs.append(perf_ncwh)
 
+        # NCWH propagation without rewriting attributes is valid only for
+        # shape-preserving elementwise operations on Venus-family targets.
+        # ARCS relies on the generic NCWH propagation for its convolution
+        # tiling decisions and must retain the historical behavior.
+        platform = self.attrs.get("platform", "venus")
+        elementwise = {'Relu', 'ReluX', 'PRelu', 'Clip', 'Sigmoid', 'Tanh',
+                       'iqAdd', 'iqSub', 'iqMul', 'iqDiv', 'iqSigmoid', 'iqTanh'}
+        if platform in {"venus", "venusA"} and (
+                type(self).__name__ not in elementwise or any(
+                    len(tensor.shape) != 4 for tensor in self.inputs + self.outputs)):
+            return [perfs[0]]
+
         return perfs
 
     def get_layout_perf(self, dynamic_shape) -> List[LayoutPerfData]:

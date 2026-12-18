@@ -1,0 +1,11 @@
+menu "xtts"
+
+config XTTS
+    bool "enable xtts"
+    default y
+
+config XTTS_RESOURCE_IN_NOR_FLASH
+    bool "flash"
+    default n
+
+endmenu

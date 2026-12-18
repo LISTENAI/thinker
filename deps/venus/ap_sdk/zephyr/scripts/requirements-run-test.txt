@@ -1,0 +1,15 @@
+# RUN-TEST: required to do run time tests of zephyr
+#
+# things used by twister or related in run time testing
+
+# used to flash & debug various boards
+https://cdn.iflyos.cn/public/lisa-binary/pyocd/pyocd-0.34.2.dev20-py3-none-any.whl
+
+# used by twister for board/hardware map
+tabulate
+
+# used by mcuboot
+cbor>=1.0.0
+
+# use for twister
+psutil

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config AUDIO_SVC_WORKQ_STACK_SIZE
+	int "GCS Audio task stack size"
+	default 10240

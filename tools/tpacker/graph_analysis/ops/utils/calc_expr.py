@@ -30,7 +30,7 @@ def calc_expr(expr: str, dynamic_shape: Dict) -> int:
         int: The evaluated integer result of the expression.
     """
     # Define allowed built-in functions to prevent security risks
-    allowed_functions = {'floor': floor, 'ceil': ceil, 'Max': max, 'Min': min}
+    allowed_functions = {'floor': floor, 'ceil': ceil, 'ceiling': ceil, 'Max': max, 'Min': min}
     # Create a safe dictionary for eval
     eval_globals = {'__builtins__': None}  # Disable built-in functions
     eval_globals.update(allowed_functions)

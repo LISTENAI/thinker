@@ -193,6 +193,7 @@ int32_t bmmint_luna(tTensor *lhs, tTensor *rhs, tTensor *out, tTensor *workspace
     }
     #endif
 
+    int32_t staged_rhs_size = rhs_is_psram * N * L;
     int32_t workspace_split_M = M;
     if (int8_condition_l > left_limit) {
         int32_t split_num = 2;
@@ -207,17 +208,40 @@ int32_t bmmint_luna(tTensor *lhs, tTensor *rhs, tTensor *out, tTensor *workspace
         return (T_ERR_NO_SUPPORT_OP);
     }
     #endif
-    int32_t required_workspace = rhs_is_psram * N * L;
+    int32_t required_workspace = staged_rhs_size;
     required_workspace += lhs_is_psram * workspace_split_M * N;
     required_workspace += out_is_psram * workspace_split_M * L;
     #if THINKER_RUNTIME_CHECK
     if (required_workspace > 0 &&
         (workspace == NULL || workspace->dptr_ == 0 || workspace->mem_.type_ != 2 ||
-         workspace->dtype_ != Int8 || workspace->shape_.ndim_ != 1 ||
-         workspace->shape_.dims_[0] < (uint32_t)required_workspace)) {
+         workspace->dtype_ != Int8 || workspace->shape_.ndim_ != 1)) {
         return (T_ERR_NO_WORKSPACE);
     }
     #endif
+    // Pack-time sizing evaluates dynamic shapes at their maximum, so the block
+    // chosen above can exceed what the runtime actually has.  Shrink the row
+    // block (and force the split path) instead of failing, mirroring the
+    // arcs/venusA runtimes that fit the split to the available workspace.
+    int32_t row_split_needed = (int8_condition_l > left_limit);
+    if (required_workspace > workspace_size) {
+        int32_t fit_M = 0;
+        for (int32_t split_num = 1; split_num <= M; split_num++) {
+            int32_t cand_M = (M + split_num - 1) / split_num;
+            int32_t need = staged_rhs_size + lhs_is_psram * cand_M * N +
+                           out_is_psram * cand_M * L;
+            if (need <= workspace_size) {
+                fit_M = cand_M;
+                break;
+            }
+        }
+        if (fit_M <= 0) {
+            return (T_ERR_NO_WORKSPACE);
+        }
+        workspace_split_M = fit_M;
+        required_workspace = staged_rhs_size + lhs_is_psram * fit_M * N +
+                             out_is_psram * fit_M * L;
+        row_split_needed = 1;
+    }
 
     for (int32_t i = 0; i < batch; i++) {
         int8_t *tsrc1 = (int8_t *)src1 + i * src1_offset;
@@ -232,18 +256,23 @@ int32_t bmmint_luna(tTensor *lhs, tTensor *rhs, tTensor *out, tTensor *workspace
             memcpy(p_tmp_src2, (int8_t *)tsrc2, right_size);
         }
 
-        if (int8_condition_l > left_limit) {
+        if (row_split_needed) {
             int s_num = 2;
             int32_t split_M = (0 == (M % s_num)) ? (M / s_num) : (M / s_num + 1);
             int32_t final_s_M = 0;
             int32_t split_condition_l =
                 (luna_ceil(split_M, 2) << 2) * (luna_ceil(N, 3) << 3);
 
-            while (split_condition_l > left_limit) {
+            while (s_num <= M && (split_condition_l > left_limit ||
+                   (staged_rhs_size + lhs_is_psram * split_M * N +
+                    out_is_psram * split_M * L) > workspace_size)) {
                 s_num++;
                 split_M = (0 == (M % s_num)) ? (M / s_num) : (M / s_num + 1);
                 split_condition_l =
                     (luna_ceil(split_M, 2) << 2) * (luna_ceil(N, 3) << 3);
+            }
+            if (s_num > M) {
+                return (T_ERR_NO_WORKSPACE);
             }
 
             final_s_M = (0 == (M % s_num)) ? (split_M) : (M - (split_M * (s_num - 1)));

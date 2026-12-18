@@ -1,0 +1,39 @@
+config RES_CAE_MLP_ADDR
+	hex "CAE MLP address"
+	default 0x65f000
+
+config RES_CAE_MLP_LENGTH
+	int "CAE MLP size"
+	default 1094112
+
+config RES_ESR_MLP_ADDR
+	hex "ESR MLP address"
+	default 0x85f000
+
+config RES_ESR_MLP_LENGTH
+	int "ESR MLP size"
+	default 905728
+
+config RES_ESR_MAIN_ADDR
+	hex "ESR main address"
+	default 0xA5f000
+
+config RES_ESR_MAIN_LENGTH
+	int "ESR main size"
+	default 288
+
+config RES_ESR_CMDS_ADDR
+	hex "ESR cmds address"
+	default 0xA6f000
+
+config RES_ESR_CMDS_LENGTH
+	int "ESR cmds size"
+	default 11872
+
+config RES_AIWRAP_CONFIG_ADDR
+	hex "AIWRAP config address"
+	default 0xA7f000
+
+config RES_AIWRAP_CONFIG_LENGTH
+	int "AIWRAP config size"
+	default 420

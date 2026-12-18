@@ -1,0 +1,5 @@
+config XOS
+    bool "Enable XOS"
+    default y
+    help
+        Enable XOS

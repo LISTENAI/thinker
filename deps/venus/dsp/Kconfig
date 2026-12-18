@@ -1,0 +1,37 @@
+mainmenu "scanpen configuration"
+
+menu "SCANPEN"
+
+config FLASH_LOAD_OFFSET
+    hex "Start offset address of XIP execution"
+    default 0x90000
+
+config FLASH_LOAD_SIZE
+    hex "flash space"
+    default 0x16a000
+
+config PSRAM_SEG_SIZE
+    hex "PSRAM memory segment size"
+    default 0X780000
+
+config FLASH_SIZE
+    hex "flash total size"
+    default 0x1000000
+
+config LOG_UART_INDEX
+	int "Log serial port number"
+	default 1
+
+config LOG_UART_BAUD_RATE
+	int "Log serial baud rate"
+	default 921600
+
+source "src/Kconfig"
+osource "$(SDK_PATH)/Kconfig"
+osource "$(CP_SDK_MODULE_LSF)/Kconfig"
+
+orsource "$(SDK_PATH)/services/ocr_service/Kconfig"
+orsource "$(SDK_PATH)/services/translation_service/Kconfig"
+orsource "$(SDK_PATH)/services/xtts_service/Kconfig"
+
+endmenu

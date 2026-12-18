@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config PLAY_PROC_STACK_SIZE
+	int "Play task stack size"
+	default 1024

@@ -1,0 +1,52 @@
+multiple:
+    - board:
+        name: csk6011a_public
+        application: overlay-csp-wsp-no-sync-res
+        overlay: appconfigs/overlay-csp-wsp-no-sync-res.conf
+
+    - board:
+        name: csk6011a_public
+        application: overlay-csp-wsp
+        overlay: appconfigs/overlay-csp-wsp.conf
+
+    - board:
+        name: csk6011a_public
+        application: overlay-csps-wsp
+        overlay: appconfigs/overlay-csps-wsp.conf
+
+    - board:
+        name: csk6011a_public
+        application: overlay-nand-ocr-tts-trans
+        overlay: appconfigs/overlay-nand-ocr-tts-trans.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-ocr-word-evaluation
+        overlay: appconfigs/overlay-ocr-word-evaluation.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-only-ocr-nor8-psram4
+        overlay: appconfigs/overlay-only-ocr-nor8-psram4.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-only-ocr-nor8-psram8
+        overlay: appconfigs/overlay-only-ocr-nor8-psram8.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-spd-mcu
+        overlay: appconfigs/overlay-spd-mcu.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-spd-sit-pos-detect
+        overlay: appconfigs/overlay-spd-sit-pos-detect.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-xtts-csp-evaluation
+        overlay: appconfigs/overlay-xtts-csp-evaluation.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-dict
+        overlay: appconfigs/overlay-dict.conf
+    - board:
+        name: csk6011a_public
+        application: overlay-csps-duomotai
+        overlay: appconfigs/overlay-csps-duomotai.conf

@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menu "GCL Heap Memory"
+
+config GCL_HEAP_SRAM_SIZE
+    int "GCL Sram Heap Size (Cache)"
+    default 40960
+    help
+      GCL sram heap with cache
+
+config GCL_HEAP_PSRAM_SIZE
+    int "GCL PSram Heap Size (Cache)"
+    default 40960
+    help
+      GCL psram heap with cache
+
+config GCL_HEAP_SRAM_NOCACHE_SIZE
+    int "GCL Sram Heap Size (NoCache)"
+    default 4096
+    help
+      GCL sram heap without cache
+
+config GCL_HEAP_PSRAM_NOCACHE_SIZE
+    int "GCL PSram Heap Size (NoCache)"
+    default 4096
+    help
+      GCL psram heap without cache
+
+endmenu

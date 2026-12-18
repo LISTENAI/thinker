@@ -1,0 +1,19 @@
+config WEBUSB_DEBUG
+	bool "Enable WebUSB debug"
+	default n
+
+config GCS_FD_SERVICE_TASK_STACK_SIZE
+	int "FD Service task stack size"
+	default 1024
+
+config GCS_FD_SERVICE_TASK_PRIORITY
+	int "FD Service task priority"
+	default 3
+
+config GCS_FD_SERVICE_EVENT_STACK_SIZE
+	int "FD Service event stack size"
+	default 1024
+
+config GCS_FD_SERVICE_EVENT_PRIORITY
+	int "FD Service event priority"
+	default 4

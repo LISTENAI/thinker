@@ -1,0 +1,5 @@
+config RES_LOAD_FLOW
+    bool "resource load flow"
+    default y
+    help
+        resource load flow

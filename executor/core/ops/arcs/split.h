@@ -29,16 +29,11 @@
  */
 static int32_t split_copy_bytes(void *dst, const void *src, uint32_t size,
                                 bool dst_psram, bool src_psram) {
+    (void)src_psram;
     if (size == 0 || dst == src) return T_SUCCESS;
-    if (dst_psram && src_psram) {
-        return API_LIB(psrammemcpy_i8o8)((int8_t *)dst, (int8_t *)src, size);
-    }
+
     if (dst_psram) {
         opi_psram_cpy_out(dst, (void *)src, size);
-        return T_SUCCESS;
-    }
-    if (src_psram) {
-        opi_psram_cpy_in(dst, (void *)src, size);
         return T_SUCCESS;
     }
     return API_LIB(memcpy_i8o8)((int8_t *)dst, (int8_t *)src, size);

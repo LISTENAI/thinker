@@ -1,0 +1,7 @@
+config CUTLINE_RESOURCE_ADDR
+	hex "cutline resource address"
+	default 0xbfa000
+
+config CUTLINE_RESOURCE_LENGTH
+	int "cutline resource length"
+	default 430632

@@ -152,7 +152,7 @@ class Validator:
 
         if not common_prefixes:
             print("\n ❗ No corresponding files found to compare.")
-            return
+            return False
 
         # Compare corresponding files
         for prefix in sorted(list(common_prefixes)):
@@ -175,9 +175,9 @@ class Validator:
                 thinker_data = np.atleast_1d(np.loadtxt(file2, dtype=np.int64))
                 linger_data = np.rint(linger_data * scale)
                 linger_data = np.clip(linger_data, -(2 ** (bits - 1)), 2 ** (bits - 1) - 1)
-                # Fixed-point implementations can differ by one final LSB
-                # after the last requantization/rounding step.
-                identical = np.all(np.abs(linger_data - thinker_data) <= 1)
+                # All reference representations must match exactly, including
+                # high-precision fixed point. Never accept a one-LSB error.
+                identical = np.array_equal(linger_data, thinker_data)
             else:
                 identical = self.compare_file_contents(file1, file2)
 
@@ -300,6 +300,7 @@ class Validator:
             # subprocess.run(["code", "--diff", first_f1, first_f2])
         else:
             print(f"✅ {Colors.GREEN}Consistency verification passed!{Colors.RESET}")
+        return not different_files
 
 class ThinkerValidator:
     def __init__(self,onnx_path: str, model_resource_path:str=None, lib_path: str=None, inputs: List[np.ndarray]=None, 
@@ -376,12 +377,30 @@ class ThinkerValidator:
     def run_linger_inference(self, input_data):
         (Path.cwd() / "data" / "onnxrunner_int").mkdir(parents=True, exist_ok=True)
         onnx_runner = OnnxRunner(self.reference_onnx_path, True)
+        # Older Linger checkers interpret all four ONNX Conv pads as symmetric
+        # using only the first pair. Preserve ONNX asymmetric padding explicitly
+        # before delegating the quantized operation to Linger.
+        original_node_run = onnx_runner._node_run
+        def run_node(node, inputs):
+            if node.op_type in ('QConv2d', 'QConvBN2d', 'Conv2dInt'):
+                attrs = {attr.name: onnx.helper.get_attribute_value(attr) for attr in node.attribute}
+                pads = attrs.get('pads', [])
+                if len(pads) == 4 and (pads[0] != pads[2] or pads[1] != pads[3]):
+                    node = onnx.NodeProto.FromString(node.SerializeToString())
+                    for attr in node.attribute:
+                        if attr.name == 'pads':
+                            attr.ints[:] = [0, 0, 0, 0]
+                    inputs = list(inputs)
+                    inputs[0] = torch.nn.functional.pad(inputs[0], (pads[1], pads[3], pads[0], pads[2]))
+            return original_node_run(node, inputs)
+        onnx_runner._node_run = run_node
         self.tensor_shapes = onnx_runner.get_tensor_info()
         res = onnx_runner.run(input_data)
 
     def _build_thinker(self):
         from .utils import pushd
         subprocess.run("rm -rf build", shell=True)
+        lib_output_dir = os.path.abspath("executor/bin")
 
         with pushd("build"):
             cmake_cmd = [
@@ -396,7 +415,8 @@ class ThinkerValidator:
                 "-DTHINKER_USE_NNBLAS=OFF",
                 "-DTHINKER_TARGET_CHECK=OFF",
                 f"-DTHINKER_PARAM_CHECK={_cmake_bool(self.param_check)}",
-                f"-DTHINKER_RUNTIME_CHECK={_cmake_bool(self.runtime_check)}"
+                f"-DTHINKER_RUNTIME_CHECK={_cmake_bool(self.runtime_check)}",
+                f"-DTHINKER_LIBRARY_OUTPUT_DIR={lib_output_dir}"
             ]
 
             platform_map = {
@@ -472,7 +492,7 @@ class ThinkerValidator:
         print(f"4️⃣ {Colors.BLUE} Consistency verification start.{Colors.RESET}")
 
         validator = Validator(self.onnx_model.model, str(target_linger_dump_dir), str(target_thinker_dump_dir), self.tensor_shapes)
-        validator.compare()
+        return validator.compare()
 
 def parse_dynamic_cfg(cfg_input) -> Dict:
     """
@@ -560,7 +580,8 @@ def main():
         param_check=_cmake_bool(args.param_check) == "ON",
         runtime_check=_cmake_bool(args.runtime_check) == "ON"
     )
-    validator.validate()
+    if not validator.validate():
+        raise SystemExit(1)
 
 if __name__ == "__main__":
     main()

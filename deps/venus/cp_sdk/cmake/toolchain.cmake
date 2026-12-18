@@ -1,0 +1,12 @@
+set_ifndef(TOOLCHAIN_VARIANT "$ENV{TOOLCHAIN_VARIANT}")
+if(NOT TOOLCHAIN_VARIANT)
+    message(FATAL_ERROR "TOOLCHAIN_VARIANT is not set")
+endif()
+
+set(TOOLCHAIN_FILE ${SDK_CMAKE_PATH}/toolchain/${TOOLCHAIN_VARIANT}.cmake)
+if(NOT EXISTS ${TOOLCHAIN_FILE})
+    message(FATAL_ERROR "TOOLCHAIN_VARIANT \"${TOOLCHAIN_VARIANT}\" is not supported")
+else()
+    message("Using TOOLCHAIN_VARIANT: ${TOOLCHAIN_VARIANT}")
+    include(${TOOLCHAIN_FILE})
+endif()

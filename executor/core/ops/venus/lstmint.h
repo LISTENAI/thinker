@@ -14,6 +14,7 @@
 #include "luna/luna_math.h"
 #define API_LIB(api) luna_##api
 #endif
+#include "../rnn_stream.h"
 
 /**
  * @brief LSTM parameters structure
@@ -40,6 +41,7 @@ typedef struct _luna_lstm_param {
     void *p_hw;             // Pointer to hidden-to-hidden weights
     void *p_ib;             // Pointer to input bias
     void *p_hb;             // Pointer to hidden bias
+    int8_t *stage;          // Private weight ping/pong buffers, or NULL for local weights
 } luna_lstm_param_t;
 
 /**
@@ -113,17 +115,15 @@ static int32_t luna_lstm_q7_int8_inner(luna_lstm_param_t *params, int32_t t,
     int32_t c_q = params->q_c;
     // Step 1: Compute input gates
     int32_t *p_out1 = (int32_t *)p_tmp;
-    int32_t split_num = calc_mat_mul_split_num(1, params->input_size, params->hidden_size * 4, 1);
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_q7_int32)(p_in, p_iw_weight, p_out1, split_num, 1,
-                                params->input_size, params->hidden_size * 4, 0), "luna_split_mat_mul_q7_int32");
-    THINKER_RET_CHECK(API_LIB(add_q31_int32)(p_out1, p_ib_bias, p_out1, params->hidden_size * 4, 0), "luna_add_q31_int32");
+    THINKER_RET_CHECK(rnn_matmul(p_iw_weight, p_in, p_ib_bias, p_out1,
+                     params->hidden_size * 4, params->input_size, 1, params->stage,
+                     params->input_size, params->hidden_size, 4), "rnn_matmul");
 
     // Step 2: Compute hidden gates
     int32_t *p_out2 = (int32_t *)p_tmp + params->hidden_size * 4;
-    split_num = calc_mat_mul_split_num(1, params->hidden_size, params->hidden_size * 4, 1);
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_q7_int32)(p_h_in, p_hw_weight, p_out2, split_num, 1,
-                            params->hidden_size, params->hidden_size * 4, 0), "luna_split_mat_mul_q7_int32");
-    THINKER_RET_CHECK(API_LIB(add_q31_int32)(p_out2, p_hb_bias, p_out2, params->hidden_size * 4, 0), "luna_add_q31_int32");
+    THINKER_RET_CHECK(rnn_matmul(p_hw_weight, p_h_in, p_hb_bias, p_out2,
+                     params->hidden_size * 4, params->hidden_size, 1, params->stage,
+                     params->input_size, params->hidden_size, 4), "rnn_matmul");
 
     // Step 3: Scale and add gates
     if (active_q_in > ib_q && active_q_in > hb_q) {
@@ -328,8 +328,6 @@ int32_t lstmint_luna(const tTensor *data, const tTensor *history_h,
     #if THINKER_RUNTIME_CHECK
     if (data->mem_.type_ != 2 || out->mem_.type_ != 2 ||
                           hidden_o->mem_.type_ != 2 || cell_o->mem_.type_ != 2 ||
-                          i2h_weight->mem_.type_ != 2 || h2h_weight->mem_.type_ != 2 ||
-                          i2h_bias->mem_.type_ != 2 || h2h_bias->mem_.type_ != 2 ||
                           (history_h != NULL && history_h->mem_.type_ != 2) ||
                           (history_c != NULL && history_c->mem_.type_ != 2) ||
                           (mask != NULL && mask->mem_.type_ != 2)) {
@@ -382,6 +380,9 @@ int32_t lstmint_luna(const tTensor *data, const tTensor *history_h,
     p_lstm_param.p_hw = (void *)h2h_weight->dptr_;
     p_lstm_param.p_ib = (void *)i2h_bias->dptr_;
     p_lstm_param.p_hb = (void *)h2h_bias->dptr_;
+    THINKER_RET_CHECK(rnn_stage_init(i2h_weight, h2h_weight, i2h_bias, h2h_bias,
+                     params->input_size, params->hidden_size, 4, 1, workspace,
+                     (size_t)params->hidden_size * 32, &p_lstm_param.stage), "rnn_stage_init");
 
     int32_t step_size = p_lstm_param.input_size;
     int32_t out_step_size = p_lstm_param.hidden_size;

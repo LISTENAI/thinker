@@ -1,0 +1,31 @@
+# drivers configuration options
+
+# Copyright (c) 2015 Intel Corporation
+# SPDX-License-Identifier: Apache-2.0
+
+menu "Device Drivers"
+
+source "drivers/cache/Kconfig"
+source "drivers/clock_control/Kconfig"
+source "drivers/console/Kconfig"
+source "drivers/disk/Kconfig"
+source "drivers/display/Kconfig"
+source "drivers/entropy/Kconfig"
+source "drivers/flash/Kconfig"
+source "drivers/gpio/Kconfig"
+source "drivers/i2c/Kconfig"
+source "drivers/interrupt_controller/Kconfig"
+source "drivers/interrupt_controller/Kconfig.shared_irq"
+source "drivers/kscan/Kconfig"
+source "drivers/mbox/Kconfig"
+source "drivers/misc/Kconfig"
+source "drivers/net/Kconfig"
+source "drivers/pcie/Kconfig"
+source "drivers/pinctrl/Kconfig"
+source "drivers/reset/Kconfig"
+source "drivers/serial/Kconfig"
+source "drivers/timer/Kconfig"
+source "drivers/usb/Kconfig"
+source "drivers/usb_c/Kconfig"
+source "drivers/virtualization/Kconfig"
+endmenu

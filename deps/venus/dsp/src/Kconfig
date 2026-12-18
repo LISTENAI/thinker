@@ -1,0 +1,4 @@
+rsource "service/Kconfig"
+rsource "mods/Kconfig"
+rsource "tasks/Kconfig"
+rsource "codec/Kconfig"

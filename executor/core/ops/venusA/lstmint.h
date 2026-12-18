@@ -14,6 +14,7 @@
 #include "luna/luna_math.h"
 #define API_LIB(api) luna_##api
 #endif
+#include "../rnn_stream.h"
 
 /**
  * @brief LSTM parameters structure
@@ -40,46 +41,8 @@ typedef struct _luna_lstm_param {
   void *p_hw;
   void *p_ib;
   void *p_hb;
+  int8_t *stage;
 } luna_lstm_param_t;
-
-/**
- * @brief Calculate ceiling value
- * @param x Input value
- * @param shift Shift amount
- * @return Ceiling result
- */
-static  int32_t luna_ceil(int32_t x, int32_t shift) {
-  if (x & ~(0xFFFFFFFF << shift)) {
-    return (x >> shift) + 1;
-  } else {
-    return (x >> shift);
-  }
-}
-
-/**
- * @brief Calculate matrix multiplication split number
- * @param M Matrix M rows
- * @param N Matrix N columns
- * @param L Matrix L size
- * @param byte Byte size
- * @return Split number
- */
-static int calc_mat_mul_split_num(int M,int N,int L,int byte)
-{
-    int32_t split_num = 1;
-
-    const int32_t right_limit = 32 * 1024;
-    int32_t split_L = L / split_num;
-
-    int32_t int8_condition_r =(luna_ceil(N, 3) << 3) * (luna_ceil(split_L, 2) << 2) * byte;  // right:8x4
-    while (int8_condition_r > right_limit || (0 != (L % split_num))) 
-    {
-        split_num++;
-        split_L = L / split_num;
-        int8_condition_r = (luna_ceil(N, 3) << 3) *(luna_ceil(split_L, 2) << 2) * byte;  // right:8x4
-    }
-    return split_num;
-}
 
 static int32_t lstm_check_scale_to_q27(int32_t q) {
     int32_t diff = q > 27 ? q - 27 : 27 - q;
@@ -152,10 +115,14 @@ static int32_t luna_lstm_q7_int8_inner(luna_lstm_param_t *params, int32_t t, int
     int32_t c_q  = p_lstm_param->q_c;
     // Main computation steps
     int32_t *gates_input = (int32_t *)p_tmp;
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_iw_weight, p_in, p_ib_bias, gates_input, hidden_size * 4, input_size, 1, 0), "luna_split_mat_mul_bias_i8i8i32o32");
+    THINKER_RET_CHECK(rnn_matmul(p_iw_weight, p_in, p_ib_bias, gates_input,
+                     hidden_size * 4, input_size, 1, params->stage,
+                     input_size, hidden_size, 4), "rnn_matmul");
     
     int32_t *gates_hidden = (int32_t *)p_tmp + hidden_size * 4;
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_hw_weight, p_h_in, p_hb_bias, gates_hidden, hidden_size * 4, hidden_size, 1, 0), "luna_split_mat_mul_bias_i8i8i32o32");
+    THINKER_RET_CHECK(rnn_matmul(p_hw_weight, p_h_in, p_hb_bias, gates_hidden,
+                     hidden_size * 4, hidden_size, 1, params->stage,
+                     input_size, hidden_size, 4), "rnn_matmul");
     
     if ((active_q_in > ib_q) && (active_q_in > hb_q)) {
         THINKER_RET_CHECK(API_LIB(scale_i32i32o32)(gates_input, 1 << (active_q_in - ib_q), gates_input, hidden_size * 4, 0), "luna_scale_i32i32o32");
@@ -483,6 +450,9 @@ int32_t lstmint_luna(const tTensor *data, const tTensor *history_h, const tTenso
   p_lstm_param.p_hw         = (void *)h2h_weight->dptr_;
   p_lstm_param.p_ib         = (void *)i2h_bias->dptr_;
   p_lstm_param.p_hb         = (void *)h2h_bias->dptr_;
+   THINKER_RET_CHECK(rnn_stage_init(i2h_weight, h2h_weight, i2h_bias, h2h_bias,
+                   params->input_size, params->hidden_size, 4, 1, workspace,
+                   (size_t)params->hidden_size * 32, &p_lstm_param.stage), "rnn_stage_init");
   THINKER_RET_CHECK(lstm_validate_quant(&p_lstm_param), "lstm_validate_quant");
 
   int32_t go_forward        = p_lstm_param.go_forward;
@@ -508,54 +478,6 @@ int32_t lstmint_luna(const tTensor *data, const tTensor *history_h, const tTenso
  else{
     THINKER_RET_CHECK(API_LIB(memset_i8o8)((int8_t *)p_lstm_param.p_h_in, 0, hidden_o->byte_ * p_lstm_param.hidden_size), "luna_memset_i8o8");
  }
-
-  int32_t flag = 0;
-  int32_t last_workspace = workspace_size - p_lstm_param.hidden_size * 32 - p_lstm_param.ib_size * 4 - p_lstm_param.hb_size * 4;
-  if (last_workspace >= p_lstm_param.iw_size + p_lstm_param.hw_size)
-      flag = 15;
-  else {
-    if (p_lstm_param.iw_size >= p_lstm_param.hw_size) {
-      if (last_workspace >= p_lstm_param.iw_size)
-        flag = 13;
-      else if (last_workspace >= p_lstm_param.hw_size)
-        flag = 7;
-      else if (last_workspace >= 0)
-        flag = 5;
-    }
-    else {
-      if (last_workspace >= p_lstm_param.hw_size)
-        flag = 7;
-      else if (last_workspace >= p_lstm_param.iw_size)
-        flag = 13;
-      else if (last_workspace >= 0)
-        flag = 5;
-    }
-	}
-
-  if (flag & 0x08) {
-    p_lstm_param.p_iw = p_tmp;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_iw, (int8_t *)i2h_weight->dptr_, p_lstm_param.iw_size), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.iw_size;
-  }
-
-  if (flag & 0x04) {
-    p_lstm_param.p_ib =  p_tmp + used_size;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_ib, (int8_t *)i2h_bias->dptr_, p_lstm_param.ib_size * 4), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.ib_size * 4;
-  }
-
-  if (flag & 0x02) {
-    p_lstm_param.p_hw = p_tmp + used_size;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_hw, (int8_t *)h2h_weight->dptr_, p_lstm_param.hw_size), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.hw_size;
-  }
-
-  if (flag & 0x01) {
-    p_lstm_param.p_hb = p_tmp + used_size;
-    THINKER_RET_CHECK(API_LIB(memcpy_i8o8)((int8_t *)p_lstm_param.p_hb, (int8_t *)h2h_bias->dptr_, p_lstm_param.hb_size * 4), "luna_memcpy_i8o8");
-    used_size += p_lstm_param.hb_size * 4;
-  }
-//   }
 
   if (go_forward == 1) {
     for (int32_t t = 0; t < seq_len; t++) {

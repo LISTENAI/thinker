@@ -1,0 +1,5 @@
+if FLASH
+
+rsource "Kconfig.csk6"
+
+endif # FLASH

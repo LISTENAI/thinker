@@ -3,6 +3,7 @@ import numpy as np
 
 from ..utils import AutoPad, CeilMode
 from ....enum_defines import Layout, MemType, ALIGN2, ALIGN4, ALIGN8, ALIGN16
+from ....xsympy import is_sympy
 
 
 def get_Conv2dInt_workspace(
@@ -117,6 +118,30 @@ def get_Conv2dInt_workspace(
         workspace_size = h_ou * w_ou * c_in * kernel_h * kernel_w * 2 + c_ou * h_ou * w_ou * 4
     else:
         raise AssertionError("Do not support this type!")
+
+    # The runtime chooses the input split from the *actual* shape, while this
+    # workspace is sized from the maximum shape the packer evaluates symbols at.
+    # A smaller dynamic height can therefore stop splitting and demand a
+    # full-size output block instead of one tile, which overflows the buffer.
+    # Size the workspace for the largest height that can still run unsplit,
+    # mirroring the LinearInt dynamic-row handling.
+    if (workspace_size and dilations[0] == 1
+            and data.dtype == np.int8 and weight.dtype == np.int8):
+        symbolic_shape = (getattr(data, "symbolic_shape", None)
+                          or getattr(out, "symbolic_shape", None))
+        if symbolic_shape is not None and any(is_sympy(dim) for dim in symbolic_shape):
+            rows_in = data_size_withouth
+            if rows_in > 0:
+                unsplit_h_in = min(h_in, 65536 // rows_in)
+                kernel_h_eff = (kernel_h - 1) * dilations[0] + 1
+                unsplit_h_ou = max(
+                    1, (unsplit_h_in + pads[0] + pads[2] - kernel_h_eff) // stride_h + 1)
+                unsplit_size = (
+                    (c_in * unsplit_h_in * w_in) * (data.mem_type != MemType.SHARE_MEM)
+                    + (c_ou * unsplit_h_ou * w_ou * out.dtype.itemsize)
+                    * (out.mem_type != MemType.SHARE_MEM)
+                )
+                workspace_size = max(workspace_size, unsplit_size)
 
     return workspace_size
 

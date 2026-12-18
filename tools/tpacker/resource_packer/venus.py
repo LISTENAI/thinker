@@ -2,7 +2,8 @@ from typing import List, Tuple, Dict
 from ._type import *
 from ..graph import Graph, ScalarGraph
 from ..enum_defines import MemType, ALIGN4, ALIGN16, TensorType
-from ..graph_analysis.memory import WORKSPACE_NAME, DMA_BUFFER1_NAME, DMA_BUFFER2_NAME
+from ..graph_analysis.memory import (WORKSPACE_NAME, DMA_BUFFER_PREFIX,
+                                      DMA_OP_TYPES, dma_weight_size)
 
 
 def pack_memory(memory_planer: Dict[int, List[int]]) -> List[tMemory]:
@@ -13,15 +14,6 @@ def pack_memory(memory_planer: Dict[int, List[int]]) -> List[tMemory]:
     return runtime_memory_list
 
 def pack_tensor(memory_planer: Dict[int, List[int]]) -> Tuple[List[tTensor], List[tTensorName]]:
-    mem_offset = {}
-    for k, v in memory_planer.mem_sizes.items():
-        mem_offset1 = [0]
-        for i, x in enumerate(v):
-            mem_offset1.append(mem_offset1[i] + x)
-
-        if k not in mem_offset:
-            mem_offset[k] = mem_offset1
-
     param_offset = {}
     for i, ctx in enumerate(memory_planer.entry_ctx_list):
         if ctx.entry.tensor.mem_type.value not in param_offset:
@@ -29,12 +21,12 @@ def pack_tensor(memory_planer: Dict[int, List[int]]) -> Tuple[List[tTensor], Lis
     tensor_name_list = []
     tensor_list = []
     for i, ctx in enumerate(memory_planer.entry_ctx_list):
-        mem_id = ctx.mem_id
         tensor = ctx.entry.tensor
         run_mem_id = 0
         offset = 0
-        if mem_id != -1:
-            offset = mem_offset[ctx.entry.tensor.mem_type.value][mem_id]
+        if ctx.is_runtime:
+            # Absolute offset assigned by the MiniMalloc solver.
+            offset = ctx.offset
             run_mem_id = 1
         else:
             run_mem_id = 0
@@ -49,7 +41,6 @@ def pack_tensor(memory_planer: Dict[int, List[int]]) -> Tuple[List[tTensor], Lis
     return tensor_list, tensor_name_list
 
 def pack_operator(graph: Graph, memory_planer: Dict[int, List[int]], arch=None) -> Tuple[List[tOperator], List[tDMA]]:
-    node_index = 0
     dma_list = []
     operator_list = []
     for node in graph.nodes.values():
@@ -59,96 +50,31 @@ def pack_operator(graph: Graph, memory_planer: Dict[int, List[int]], arch=None) 
         temp_tensor_ids = []
         dma_tensor_ids = []
         if node.op.get_workspace() != None and len(node.op.get_workspace()) != 0:
+            ws_name = f"{WORKSPACE_NAME}_{node.name}"
             for ctxt in memory_planer.entry_ctx_list:
-                if "workspace" in ctxt.entry.name:
+                if ctxt.entry.name == ws_name:
                     temp_tensor_ids.append(ctxt.entry.index)
                     break
         tensor_ids = ([x.index for x in node.inputs] + [x.index for x in node.outputs] + temp_tensor_ids)
         size = 0
         mem_type = None
         param_ids = []
-        if node.op_type in {"Conv2dInt", "ConvTranspose2dInt", "LinearInt", "LSTMInt", "GRUInt", "LayerNormInt", "Conv1dInt"}:
-        # if node.op_type in {"Conv2dInt", "ConvTranspose2dInt", "LinearInt", "LayerNormInt", "Conv1dInt"}:
-            for x in node.inputs:
-                if (x.tensor.mem_type != MemType.SHARE_MEM and x.is_constant() and x.tensor.data is not None):
-                    param_ids.append(x.index)
-                    size += ALIGN16(len(x.tensor.data.tobytes()))
-                    mem_type = x.tensor.mem_type
+        if node.op_type in DMA_OP_TYPES:
+            size = dma_weight_size(node)
             if size != 0:
-                if node_index % 2 == 0:
-                    for ctxt in memory_planer.entry_ctx_list:
-                        if ctxt.entry.name == DMA_BUFFER1_NAME:
-                            dma_tensor_ids.append(ctxt.entry.index)
-                            tensor_ids.append(ctxt.entry.index)
-                            break
-                else:
-                    for ctxt in memory_planer.entry_ctx_list:
-                        if ctxt.entry.name == DMA_BUFFER2_NAME:
-                            dma_tensor_ids.append(ctxt.entry.index)
-                            tensor_ids.append(ctxt.entry.index)
-                            break
+                for x in node.inputs:
+                    if (x.tensor.mem_type != MemType.SHARE_MEM and x.is_constant() and x.tensor.data is not None):
+                        param_ids.append(x.index)
+                        mem_type = x.tensor.mem_type
+                dma_name = f"{DMA_BUFFER_PREFIX}{node.name}"
+                for ctxt in memory_planer.entry_ctx_list:
+                    if ctxt.entry.name == dma_name:
+                        dma_tensor_ids.append(ctxt.entry.index)
+                        tensor_ids.append(ctxt.entry.index)
+                        break
 
                 if len(dma_tensor_ids) != 0:
                     dma_list.append([tDMA(mem_type, MemType.SHARE_MEM,param_ids[0], dma_tensor_ids[0],size,)])
-                node_index += 1
-        # elif node.op_type == "LSTMInt":
-        #     for x in node.inputs:
-        #         size = 0
-        #         mem_type = None
-        #         param_ids = []
-        #         dma_tensor_ids = []
-        #         if (x.tensor.mem_type != MemType.SHARE_MEM and x.is_constant() and x.name.find("ih") != -1):
-        #             param_ids.append(x.index)
-        #             if x.tensor.bits != 0.5:
-        #                 size += x.tensor.nbytes 
-        #             else:
-        #                 size += x.tensor.nbytes//2
-        #             mem_type = x.tensor.mem_type
-        #         if size != 0:
-        #             if node_index % 2 == 0:
-        #                 for ctxt in memory_planer.entry_ctx_list:
-        #                     if ctxt.entry.name == DMA_BUFFER1_NAME:
-        #                         dma_tensor_ids.append(ctxt.entry.index)
-        #                         tensor_ids.append(ctxt.entry.index)
-        #                         break
-        #             else:
-        #                 for ctxt in memory_planer.entry_ctx_list:
-        #                     if ctxt.entry.name == DMA_BUFFER2_NAME:
-        #                         dma_tensor_ids.append(ctxt.entry.index)
-        #                         tensor_ids.append(ctxt.entry.index)
-        #                         break
-        #             if len(dma_tensor_ids) != 0:
-        #                 dma_list.append([tDMA(mem_type, MemType.SHARE_MEM,param_ids[0], dma_tensor_ids[0],size,)])
-        #             node_index += 1
-
-        #     for x in node.inputs:
-        #         size = 0
-        #         mem_type = None
-        #         param_ids = []
-        #         dma_tensor_ids = []
-        #         if (x.tensor.mem_type != MemType.SHARE_MEM and x.is_constant() and x.name.find("hh") != -1):
-        #             param_ids.append(x.index)
-        #             if x.tensor.bits != 0.5:
-        #                 size += x.tensor.nbytes 
-        #             else:
-        #                 size += x.tensor.nbytes//2
-        #             mem_type = x.tensor.mem_type
-        #         if size != 0:
-        #             if node_index % 2 == 0:
-        #                 for ctxt in memory_planer.entry_ctx_list:
-        #                     if ctxt.entry.name == DMA_BUFFER1_NAME:
-        #                         dma_tensor_ids.append(ctxt.entry.index)
-        #                         tensor_ids.append(ctxt.entry.index)
-        #                         break
-        #             else:
-        #                 for ctxt in memory_planer.entry_ctx_list:
-        #                     if ctxt.entry.name == DMA_BUFFER2_NAME:
-        #                         dma_tensor_ids.append(ctxt.entry.index)
-        #                         tensor_ids.append(ctxt.entry.index)
-        #                         break
-        #             if len(dma_tensor_ids) != 0:
-        #                 dma_list.append([tDMA(mem_type, MemType.SHARE_MEM,param_ids[0], dma_tensor_ids[0],size,)])
-        #             node_index += 1
 
         num_input = len(node.inputs)
         num_output = len(node.outputs)

@@ -5,6 +5,10 @@ MARS_CONFIGS = {
     "sram_size": 384 * 1024,  # 4096 KB
     "psram_size": 8192 * 1024,  # 32768 KB
     "dma_support": True,
+    "conv_tile_activate": 16 * 1024,
+    "conv_tile_weight": 8 * 1024,
+    "matmul_tile_left": 8 * 1024,
+    "matmul_tile_right": 16 * 1024,
     "supported_operators": [
         "ArgMax", "Conv1dInt", "Conv2dInt", "ConvTranspose2dInt",
         "Relu", "PRelu", "Clip", "MaxPool", "AvgPool2dInt",
@@ -28,7 +32,11 @@ mars_device = Device(
     name=MARS_CONFIGS["name"],
     sram_size=MARS_CONFIGS["sram_size"],
     psram_size=MARS_CONFIGS["psram_size"],
-    dma_support=MARS_CONFIGS["dma_support"]
+    dma_support=MARS_CONFIGS["dma_support"],
+    conv_tile_activate=MARS_CONFIGS["conv_tile_activate"],
+    conv_tile_weight=MARS_CONFIGS["conv_tile_weight"],
+    matmul_tile_left=MARS_CONFIGS["matmul_tile_left"],
+    matmul_tile_right=MARS_CONFIGS["matmul_tile_right"]
 )
 
 # 添加支持的算子

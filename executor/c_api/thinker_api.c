@@ -1,5 +1,3 @@
-#if THINKER_USE_MOSS
-#else
 #include "thinker_api.h"
 
 #include <assert.h>
@@ -140,10 +138,15 @@ tStatus tGetMemoryPlan(tMemory* memory_list, int32_t* num_memory,
 
 #if THINKER_TARGET_CHECK
   if (THINKER_TARGET_PLATFORM_RESOURCE_TAG >= 0 &&
-      res_hdr->reserved != THINKER_TARGET_PLATFORM_RESOURCE_TAG) {
+      (res_hdr->reserved & THINKER_RESOURCE_PLATFORM_MASK) !=
+          THINKER_TARGET_PLATFORM_RESOURCE_TAG) {
     printf("Incompatible resource for %s platform!\n", THINKER_TARGET_PLATFORM_NAME);
     printf("Please choose the correct platform!\n");
     return T_ERR_INVALID_PLATFROM;
+  }
+  if ((res_hdr->reserved & THINKER_RESOURCE_FLAG_RNN_TILE_DMA) != 0 &&
+      THINKER_TARGET_PLATFORM_RESOURCE_TAG < 0) {
+    return T_ERR_NO_SUPPORT_OP;
   }
 #endif
 
@@ -271,6 +274,17 @@ tStatus tModelInit(tModelHandle* hdl, const int8_t* res, const uint64_t size,
 
   if (res_hdr->total_size_ > size) {
     return T_ERR_RES_INCOMPLETE;
+  }
+  #if THINKER_TARGET_CHECK
+  if (THINKER_TARGET_PLATFORM_RESOURCE_TAG >= 0 &&
+      (res_hdr->reserved & THINKER_RESOURCE_PLATFORM_MASK) !=
+          THINKER_TARGET_PLATFORM_RESOURCE_TAG) {
+    return T_ERR_INVALID_PLATFROM;
+  }
+  #endif
+  if ((res_hdr->reserved & THINKER_RESOURCE_FLAG_RNN_TILE_DMA) != 0 &&
+      THINKER_TARGET_PLATFORM_RESOURCE_TAG < 0) {
+    return T_ERR_NO_SUPPORT_OP;
   }
   // CRC check
 #ifdef THINKER_CHECK_CRC
@@ -1061,7 +1075,7 @@ tStatus tForward(const tExecHandle hdl) {
 	  int32_t size = dma_list->dma_[index].size_;
 #if !defined(THINKER_USE_VENUSA)
 	  if (size > 0) {
-      dma_cpy_async(0, (void *)dst->dptr_, (void *)src->dptr_, size);
+      thinker_dma_cpy_async((void *)dst->dptr_, (void *)src->dptr_, size);
       dma_list->cout_++;
 	  }
   }
@@ -1476,5 +1490,3 @@ const thinkerApi *thinkerGetApi() {
 
   return &g_api;
 }
-
-#endif /* THINKER_USE_MOSS */

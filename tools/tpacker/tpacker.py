@@ -13,7 +13,7 @@ from .load_model import load_and_convert_onnx_model
 from .graph_optimizer import optimize_graph
 from .enum_defines import MemType, Colors, MemoryConfig
 from .graph_analysis.combine import adapt_graph_to_hardware
-from .generate_report import generate_memory_report, clean_invalid_files
+from .generate_report import clean_invalid_files
 from .flops_report import statistical_calculation_amount
 
 def main():
@@ -63,12 +63,20 @@ def pack_model(
     psramsize=None,
     dma_prefetch=None,
     memory=None,
-    threshold1=None,
-    threshold2=None,
-    threshold3=None,
-    threshold4=None,
+    conv_weight_threshold=None,
+    conv_activate_threshold=None,
+    matmul_threshold=None,
+    shared_memory_threshold=None,
     config_file=None,
     export_config=None,
+    cross_layer_split=None,
+    cross_layer_split_num=None,
+    cross_layer_split_threshold=None,
+    cross_layer_max_split_num=None,
+    cross_layer_threshold_limit=None,
+    cross_layer_region_limit=None,
+    cross_layer_max_trials=None,
+    cross_layer_max_seconds=None,
 ) -> bytes:
     """Pack an ONNX model and return the serialized resource bytes.
 
@@ -93,17 +101,24 @@ def pack_model(
         "--psramsize": psramsize,
         "--dma_prefetch": dma_prefetch,
         "--memory": _format_memory(memory) if memory is not None else None,
-        "--threshold1": threshold1,
-        "--threshold2": threshold2,
-        "--threshold3": threshold3,
-        "--threshold4": threshold4,
+        "--conv_weight_threshold": conv_weight_threshold,
+        "--conv_activate_threshold": conv_activate_threshold,
+        "--matmul_threshold": matmul_threshold,
+        "--shared_memory_threshold": shared_memory_threshold,
         "--config_file": config_file,
         "--export_config": export_config,
+        "--cross_layer_split": cross_layer_split,
+        "--cross_layer_split_num": cross_layer_split_num,
+        "--cross_layer_split_threshold": cross_layer_split_threshold,
+        "--cross_layer_max_split_num": cross_layer_max_split_num,
+        "--cross_layer_threshold_limit": cross_layer_threshold_limit,
+        "--cross_layer_region_limit": cross_layer_region_limit,
+        "--cross_layer_max_trials": cross_layer_max_trials,
+        "--cross_layer_max_seconds": cross_layer_max_seconds,
     }
     for option, value in values.items():
         if value is not None:
             argv.extend((option, str(value)))
-
     try:
         args, parameter_comments = parse_arguments(argv)
     except SystemExit as error:
@@ -120,8 +135,12 @@ def tpacker(args, parameter_comments) -> bytes:
         # Load model and convert ONNX graph to internal IR
         print(f"{Colors.BLUE}\n2. Load model and convert to custom IR{Colors.RESET}")
         graph = load_and_convert_onnx_model(args.graph_path, model_config, args.dump)
+        if device_config.platform:
+            graph.platform = device_config.platform
+            for node in graph.nodes.values():
+                node.attrs["platform"] = device_config.platform
 
-        # Optimize the graph
+        # Optimize the graph for the native Thinker packing path only.
         print(f"{Colors.BLUE}\n3. Graph Optimization{Colors.RESET}")
         graph = optimize_graph(graph, model_config, args.dump)
 
@@ -149,23 +168,23 @@ def tpacker(args, parameter_comments) -> bytes:
         # Hardware-aware graph adaptation
         print(f"{Colors.BLUE}\n5. Hardware-Aware Computational Graph{Colors.RESET}")
         model, memory_plan = adapt_graph_to_hardware(graph, device, memory_config, args.dump)
-
-        # Generate memory analysis report
-        if args.dump:
-            print(f"{Colors.BLUE}\n6. Generate Memory Analysis Report{Colors.RESET}")
-            generate_memory_report(args.graph_path, memory_plan)
+        effective_config = getattr(memory_plan, "effective_memory_config", None)
+        if args.export_config and effective_config is not None:
+            if not export_configuration(args, model_config, device_config, effective_config,
+                                        parameter_comments, args.export_config):
+                raise RuntimeError(f"Failed to export configuration file: {args.export_config}")
 
         # Statistical calculation amount
-        print(f"{Colors.BLUE}\n7. Operation Count Analysis{Colors.RESET}")
+        print(f"{Colors.BLUE}\n6. Operation Count Analysis{Colors.RESET}")
         statistical_calculation_amount(graph)
 
         # Serialize the model
-        print(f"{Colors.BLUE}\n8. Serialization of Computation Graph{Colors.RESET}")
+        print(f"{Colors.BLUE}\n7. Serialization of Computation Graph{Colors.RESET}")
         packed_model = serialize_model(model, memory_plan, device)
         packed_bytes = packed_model.to_bytes()
 
         # Save the model
-        print(f"{Colors.BLUE}\n9. Save Resource File{Colors.RESET}")
+        print(f"{Colors.BLUE}\n8. Save Resource File{Colors.RESET}")
         with open(args.output_path, "wb") as f:
             f.write(packed_bytes)
 

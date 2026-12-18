@@ -1,7 +1,7 @@
 from typing import Any, Dict, Optional, List
 from ...enum_defines import DevType, Layout
 from ...resource_packer._type._ctype import tffi
-from .base import Operator, OperatorAttrs, register_op
+from .base import LayoutPerfData, Operator, OperatorAttrs, register_op
 
 
 class PackingAttrs(OperatorAttrs):
@@ -26,6 +26,25 @@ class Packing(Operator):
     def __init__(self, attrs: Optional[Dict[str, Any]] = None):
         """Initialize the Packing operator with given attributes."""
         self.attrs = PackingAttrs(attrs)
+
+    def get_layout_perf_venus(self, dynamic_shape) -> List[LayoutPerfData]:
+        """Score the actual conversion, independently of compute-op layouts."""
+        src_layout = self.inputs[0].layout
+        dst_layout = self.outputs[0].layout
+        supported = {
+            (Layout.NCHW, Layout.NCWH),
+            (Layout.NCWH, Layout.NCHW),
+            (Layout.NCHW, Layout.NHWC),
+            (Layout.NHWC, Layout.NCHW),
+        }
+        if (src_layout, dst_layout) not in supported:
+            raise ValueError(
+                f"Unsupported Packing layout conversion {src_layout.name}->{dst_layout.name}")
+        # Preserve the historical source-layout costs in both directions.
+        perf = LayoutPerfData(performance=10 if src_layout == Layout.NCHW else 15)
+        perf.inputs_layout = [src_layout]
+        perf.outputs_layout = [dst_layout]
+        return [perf]
 
     def infer_tensor(self, dynamic_shape):
         """Infer the output tensor shape and properties based on input."""

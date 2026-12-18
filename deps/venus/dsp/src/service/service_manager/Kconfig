@@ -1,0 +1,5 @@
+config SERVICE_MANAGER
+    bool "enable service manager"
+    default y
+    help 
+        service manager

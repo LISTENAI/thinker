@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include "thinker/thinker.h"
 #include "thinker/thinker_status.h"
+#include "thinker_crc.h"
 
 #define PSRAM_SIZE  (8*1024*1024)
 #define SHARE_SIZE  (640*1024)
@@ -10,7 +11,7 @@
 static int8_t g_psram_buf[PSRAM_SIZE];
 static int8_t g_share_buf[SHARE_SIZE];
 
-static int32_t load_binary_file(const char *file, int8_t **ptr, uint64_t *size) 
+static int32_t load_binary_file(const char *file, int8_t **ptr, uint64_t *size)
 {
     FILE *fp = fopen(file, "rb");
     if (!fp) {
@@ -18,31 +19,43 @@ static int32_t load_binary_file(const char *file, int8_t **ptr, uint64_t *size)
         return -1;
     }
 
-    fseek(fp, 0 ,SEEK_END);
-    *size = ftell(fp);
-    fseek(fp, 0 ,SEEK_SET);
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        return -1;
+    }
+    long length = ftell(fp);
+    if (length <= 0 || fseek(fp, 0, SEEK_SET) != 0) {
+        fclose(fp);
+        return -1;
+    }
+    *size = (uint64_t)length;
     *ptr = (int8_t *)malloc(*size);
 	if (!*ptr) {
 		printf("Memory allocation failed for file: %s\n", file);
 		fclose(fp);
         return -1;
     }
-    fread(*ptr, *size, 1, fp);
+    if (fread(*ptr, 1, *size, fp) != *size) {
+        printf("Failed to read file: %s\n", file);
+        free(*ptr);
+        *ptr = NULL;
+        fclose(fp);
+        return -1;
+    }
     fclose(fp);
 	return 0;
 }
 
-static int32_t save_binary_file(const char *file, int8_t *ptr, int32_t size)
+static int32_t save_binary_file(const char *file, const void *ptr, size_t size)
 {
-	FILE *fp = fopen(file, "ab+");
+	FILE *fp = fopen(file, "wb");
     if (!fp) {
         printf("Failed to open file: %s\n", file);
         return -1;
     }
-	fwrite(ptr, size, 1, fp);
-
-	fclose(fp);
-	return 0;
+    int failed = fwrite(ptr, 1, size, fp) != size;
+    if (fclose(fp) != 0) failed = 1;
+    return failed ? -1 : 0;
 }
 
 int thinker_task_test(int argc, char *argv[])
@@ -118,7 +131,7 @@ int thinker_task_test(int argc, char *argv[])
 		printf("num of input file is not correct\n");
 		return -1;
 	}
-	tData input; 
+	tData input;
     int8_t *input_data = NULL;
     uint64_t input_size = 0;
 	for (i = 0; i < input_count; i++) {
@@ -126,13 +139,13 @@ int thinker_task_test(int argc, char *argv[])
 			printf("Failed to load model file\n");
 			return -1;
 		}
-		THINKER_RET_CHECK(tGetInputInfo(hdl, i, &input), "tGetInputInfo"); 
+		THINKER_RET_CHECK(tGetInputInfo(hdl, i, &input), "tGetInputInfo");
 
-		uint32_t size = 1;
+		uint64_t size = input.dtype_ & 0xF;
 		for (uint32_t j = 0; j < input.shape_.ndim_; ++j) {
 			size *= input.shape_.dims_[j];
 		}
-		if(size > input_size)
+		if(size != input_size)
 			return -1;
 
 		input.dptr_ = (int8_t *)input_data;
@@ -143,6 +156,18 @@ int thinker_task_test(int argc, char *argv[])
 
 	tData output;
 	int output_count = tGetOutputCount(model_hdl);
+	for (i = 0; i < output_count; i++) {
+		THINKER_RET_CHECK(tGetOutput(hdl, i, &output), "tGetOutput");
+		uint32_t crc_size = (output.dtype_ & 0xFF);
+		for (j = 0; j < output.shape_.ndim_; j++) {
+			crc_size *= output.shape_.dims_[j];
+		}
+		uint32_t result_crc =
+			crc32_calc((const uint8_t *)output.dptr_, crc_size);
+		printf("crc32_calc = 0x%08x, name = %s\n", result_crc,
+		       tGetOutputName(model_hdl, i));
+	}
+
 	if (argc - 2 - input_count >= output_count)
 	{
 		for(i = 0; i < output_count; i++)
@@ -152,18 +177,19 @@ int thinker_task_test(int argc, char *argv[])
 			for(j = 0; j < output.shape_.ndim_; j++){
 				shape_size *= output.shape_.dims_[j];
 			}
-			save_binary_file(argv[i + input_count + 2], output.dptr_, shape_size);
+			if (save_binary_file(argv[i + input_count + 2], output.dptr_, shape_size) != 0)
+                return -1;
 		}
 	}
 
+    THINKER_RET_CHECK(tReleaseExecutor(hdl), "tReleaseExecutor");
+    THINKER_RET_CHECK(tModelFini(model_hdl), "tModelFini");
 	tUninitialize();
+    free(model_data);
     return 0;
 }
 
-int main(int argc, char *argv[]) 
+int main(int argc, char *argv[])
 {
-	int loop_count = 1;
-	thinker_task_test(argc, argv);
-
-	return 0;
+    return thinker_task_test(argc, argv) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

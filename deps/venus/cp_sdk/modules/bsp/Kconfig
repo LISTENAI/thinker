@@ -1,0 +1,5 @@
+config BSP
+    bool "Enable board support package"
+    default y
+    help
+        Enable board support package

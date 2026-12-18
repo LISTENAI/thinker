@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+menuconfig GCS
+	bool "General Capability Services"
+	default	y
+	help
+	  Enable GCL
+
+if GCS
+
+config GCS_SERVICE_CSP
+	bool "Enable csp service"
+	select GCL_CSP
+	default n
+
+config GCS_SERVICE_CSPS
+	bool "Enable csps service"
+	select GCL_CSPS
+	default n
+
+config GCS_SERVICE_WSP
+	bool "Enable wsp service"
+	select GCL_WSP
+	default n
+
+config GCS_SERVICE_WORDSEG
+	bool "Enable wordseg service"
+	select GCL_WORDSEG
+	default n
+
+config GCS_SERVICE_OCR
+	bool "Enable ocr service"
+	select GCL_SCANOCR
+	default n
+
+config GCS_SERVICE_XTTS
+	bool "Enable ocr service"
+	select GCL_XTTS
+	default n
+
+config GCS_SERVICE_AUDIO
+	bool "Enable AudioPlayer Service"
+	select GCL_APLAY
+	default n
+
+config GCS_SERVICE_TRANSLATION
+	bool "Enable Translation Service"
+	select GCL_TRANSLATION
+	default n
+
+config GCS_RES_PRELOAD_FLOW
+	bool "Enable preload flow"
+	default n
+
+config GCS_SERVICE_SPD
+	bool "Enable spd Service"
+	select GCL_SPD
+	default n
+
+config GCS_SERVICE_WAKEUP
+	bool "Enable wakeup Service"
+	select GCL_WAKEUP
+	default n
+
+config GCS_SERVICE_FD
+	bool "Enable fd Service"
+	select GCL_FD
+	default n
+
+config GCS_SERVICE_THINKER
+	bool "Enable Thinker Service"
+	select GCL_THINKER
+	default n
+
+config GCS_SERVICE_HSD
+	bool "Enable HSD Service"
+	select GCL_HSD
+	default n
+
+config GCS_SERVICE_QRCODE
+	bool "Enable qrcode Service"
+	select GCL_QRCODE
+config GCS_SERVICE_RECORD
+	bool "Enable spd Service"
+	select GCL_RECORD
+	default n
+
+if GCS_SERVICE_XTTS
+rsource "xtts_service/Kconfig"
+endif #GCS_SERVICE_XTTS
+
+if GCS_SERVICE_OCR
+rsource "ocr_service/Kconfig"
+endif
+
+if GCS_SERVICE_WSP
+rsource "wsp/Kconfig"
+endif
+
+if GCS_SERVICE_AUDIO
+rsource "audio_service/Kconfig"
+endif
+
+if GCS_SERVICE_SPD
+rsource "spd/Kconfig"
+endif
+
+if GCS_SERVICE_WAKEUP
+rsource "wakeup/Kconfig"
+endif
+
+if GCS_SERVICE_FD
+rsource "fd/Kconfig"
+endif
+
+if GCS_SERVICE_THINKER
+rsource "thinker/Kconfig"
+endif
+
+if GCS_SERVICE_HSD
+rsource "hsd/Kconfig"
+endif
+
+if GCS_SERVICE_QRCODE
+rsource "qrcode/Kconfig"
+endif
+
+endif #GCS

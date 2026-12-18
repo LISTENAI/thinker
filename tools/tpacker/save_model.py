@@ -202,6 +202,8 @@ def save_to_onnx_model(
         **model_attrs: 其他模型属性
     """
     graph = thinkerGraph.clone(is_update=False)
+    for node in graph.nodes.values():
+        node.op = None
     onnx_model = _convert_to_onnx_model(graph, name, **model_attrs)
 
     # 补充值信息

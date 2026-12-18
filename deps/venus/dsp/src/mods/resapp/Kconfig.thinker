@@ -1,0 +1,10 @@
+# Offset and length of model that will be automatically loaded into Thinker
+# Set either to 0 to disable automatic loading
+
+config RES_THINKER_MODEL_ADDR
+	hex
+	default 0x0
+
+config RES_THINKER_MODEL_LENGTH
+	int
+	default 0

@@ -1,4 +1,5 @@
 ADD_EXECTION(test_thinker ${CMAKE_CURRENT_SOURCE_DIR} ${ROOT_BIN_DIR})
+target_include_directories(test_thinker PRIVATE "${ROOT_SRC_DIR}/c_api")
 set(BEGIN_WHOLE_ARCHIVE -Wl,--whole-archive)
 set(END_WHOLE_ARCHIVE -Wl,--no-whole-archive)
 

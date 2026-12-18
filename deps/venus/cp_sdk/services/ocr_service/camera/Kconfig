@@ -1,0 +1,203 @@
+menu "camera"
+
+menu "mclk"
+choice SCANPEN_CAMERA_MCLK
+    prompt "camera mclk Frequency"
+
+config SCANPEN_CAMERA_MCLK_30M
+    bool "30M"
+
+config SCANPEN_CAMERA_MCLK_25M
+    bool "25M"
+
+endchoice
+
+config SCANPEN_CAMERA_MCLK_PIN
+    int "scanpen camera mclk pin number"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+
+
+endmenu
+
+menu "cs"
+
+config SCANPEN_CAMERA_HAS_CS
+    bool "camera CS pin"
+    default y
+
+if !SCANPEN_CAMERA_HAS_CS
+
+config SCANPEN_CAMERA_CS_INNER
+    int "inner pin number"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+endif
+
+endmenu
+
+config SCANPEN_CAMERA_HAS_PWDN
+    bool "camera has power down pin"
+    default y
+
+if SCANPEN_CAMERA_HAS_PWDN
+config SCANPEN_CAMERA_PWDN_PIN
+    int "camera power down pin number"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+endif
+
+config SCANPEN_CAMERA_HAS_POWER
+    bool "camera has power pin"
+    default y
+
+if SCANPEN_CAMERA_HAS_POWER
+config SCANPEN_CAMERA_POWER_PIN
+    int "camera power pin number"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+
+endif
+
+menu "spi"
+
+config SCANPEN_CAMERA_SPI_CS
+    int "camera spi cs pin"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+
+config SCANPEN_CAMERA_SPI_MOSI
+    int "camera spi mosi pin"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+
+config SCANPEN_CAMERA_SPI_CLK
+    int "camera spi clk pin"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+endmenu
+
+
+menu "iic"
+
+config SCANPEN_CAMERA_IIC_SDA
+    int "camera spi sda pin"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+
+config SCANPEN_CAMERA_IIC_SCL
+    int "camera spi scl pin"
+    default -1
+    help
+        GPIO Encoding Scheme:
+
+        This encoding scheme allows you to represent a GPIO port, pin,
+        and function using a single integer value. The integer is constructed as follows:
+
+        - The tens and units digits represent the function number.
+        - The thousands and hundreds digits represent the pin number.
+        - The ten thousands digit represents the port number, where 0 is used for GPIOA and 1 is used for GPIOB.
+
+        For example, the GPIOB pin 13 with function number 17 would be encoded as the integer 11317.
+
+config SCANPEN_CAMERA_IIC_PULLUP
+    bool "pull up"
+    default n
+
+choice CAMERA_IIC_SPEED
+    prompt "iic speed"
+
+config SCANPEN_CAMERA_IIC_100K_HZ
+    bool "100K"
+
+config SCANPEN_CAMERA_IIC_400K_HZ
+    bool "400K"
+
+config SCANPEN_CAMERA_IIC_1M_HZ
+    bool "1M"
+
+endchoice
+endmenu
+
+
+endmenu

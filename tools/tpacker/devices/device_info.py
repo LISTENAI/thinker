@@ -15,12 +15,18 @@ class Device(object):
         max_operation_speed (int): 最大运算速度（OPS）。
         memory_bandwidth (int): 内存带宽（B/s）。
         supported_precision (set): 设备支持的数据精度集合。
+        conv_tile_activate (int): 卷积激活 tile 大小（字节）。
+        conv_tile_weight (int): 卷积权重 tile 大小（字节）。
+        matmul_tile_left (int): 矩阵乘左矩阵 tile 大小（字节）。
+        matmul_tile_right (int): 矩阵乘右矩阵 tile 大小（字节）。
     """
 
     def __init__(self, name: str, sram_size: int, psram_size: int, 
                  dma_support: bool = False, dma_channels: int = 0, 
                  max_operation_speed: int = 0, memory_bandwidth: int = 0, 
-                 supported_precision: set = None):
+                 supported_precision: set = None,
+                 conv_tile_activate: int = 0, conv_tile_weight: int = 0,
+                 matmul_tile_left: int = 0, matmul_tile_right: int = 0):
         """
         初始化Device对象。
 
@@ -30,9 +36,13 @@ class Device(object):
             psram_size (int): 设备的PSRAM大小（字节）。
             dma_support (bool, optional): 是否支持DMA。默认为False。
             dma_channels (int, optional): 可用的DMA通道数量。默认为0。
-            max_operation_speed (int, optional): 最大运算速度（OPS）。默认为0。
-            memory_bandwidth (int, optional): 内存带宽（B/s）。默认为0。
-            supported_precision (set, optional): 设备支持的数据精度集合。默认为空集合。
+             max_operation_speed (int, optional): 最大运算速度（OPS）。默认为0。
+             memory_bandwidth (int, optional): 内存带宽（B/s）。默认为0。
+             supported_precision (set, optional): 设备支持的数据精度集合。默认为空集合。
+             conv_tile_activate (int, optional): 卷积激活 tile 大小（字节）。
+             conv_tile_weight (int, optional): 卷积权重 tile 大小（字节）。
+             matmul_tile_left (int, optional): 矩阵乘左矩阵 tile 大小（字节）。
+             matmul_tile_right (int, optional): 矩阵乘右矩阵 tile 大小（字节）。
         """
         self._name = name
         self._sram_size = sram_size
@@ -41,6 +51,30 @@ class Device(object):
         self._dma_channels = dma_channels
         self._supported_operators = set()
         self._supported_precision = supported_precision if supported_precision is not None else set()
+        self._conv_tile_activate = conv_tile_activate
+        self._conv_tile_weight = conv_tile_weight
+        self._matmul_tile_left = matmul_tile_left
+        self._matmul_tile_right = matmul_tile_right
+
+    @property
+    def conv_tile_activate(self) -> int:
+        """Activation tile size for convolution, in bytes."""
+        return self._conv_tile_activate
+
+    @property
+    def conv_tile_weight(self) -> int:
+        """Weight tile size for convolution, in bytes."""
+        return self._conv_tile_weight
+
+    @property
+    def matmul_tile_left(self) -> int:
+        """Left matrix tile size for matrix multiplication, in bytes."""
+        return self._matmul_tile_left
+
+    @property
+    def matmul_tile_right(self) -> int:
+        """Right matrix tile size for matrix multiplication, in bytes."""
+        return self._matmul_tile_right
 
     @property
     def name(self) -> str:

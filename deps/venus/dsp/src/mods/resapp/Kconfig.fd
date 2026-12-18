@@ -1,0 +1,47 @@
+config RES_FD_FACE_DETECT_ADDR
+	hex
+	default 0x400000
+
+config RES_FD_FACE_DETECT_LENGTH
+	int
+	default 683232
+
+config RES_FD_FACE_ALIGN_ADDR
+	hex
+	default 0x500000
+
+config RES_FD_FACE_ALIGN_LENGTH
+	int
+	default 1576000
+
+config RES_FD_FACE_VERIFY_ADDR
+	hex
+	default 0x700000
+
+config RES_FD_FACE_VERIFY_LENGTH
+	int
+	default 3044064
+
+config RES_FD_ANTI_SPOOFING_ADDR
+	hex
+	default 0xa00000
+
+config RES_FD_ANTI_SPOOFING_LENGTH
+	int
+	default 260048
+
+config RES_FD_FACE_DEPTH_ADDR
+	hex
+	default 0xa40000
+
+config RES_FD_FACE_DEPTH_LENGTH
+	int
+	default 304192
+
+config RES_FD_ANTI_BILINEAR_ADDR
+	hex
+	default 0xb00000
+
+config RES_FD_ANTI_BILINEAR_LENGTH
+	int
+	default 528304

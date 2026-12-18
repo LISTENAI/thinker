@@ -6,6 +6,13 @@ from ...enum_defines import DevType, MemType, ALIGN4, ALIGN8
 from ...xsympy import is_sympy
 from .utils import QuantType, calc_expr
 from .base import Operator, OperatorAttrs, register_op
+from .utils.rnn_workspace import rnn_stage_bytes
+
+
+def _static_sequence_length(tensor, layout):
+    if len(tensor.shape) != 3:
+        return None
+    return tensor.shape[1] if layout else tensor.shape[0]
 
 class GRUIntAttrs(OperatorAttrs):
     def normalize(self) -> None:
@@ -55,8 +62,7 @@ class GRUInt(Operator):
         inputs = self.inputs
         assert len(inputs) in (5, 6), "GRUInt requires five or six inputs"
         # inputs ==6; input,hx iw,hw,ib,hb
-        if len(inputs) == 6:
-            self.weight_index = 2
+        self.weight_index = 2 if len(inputs) == 6 else 1
         X = inputs[0]  # Input tensor
         i2h_w = inputs[self.weight_index]  # Input-to-hidden weights
         h2h_w = inputs[self.weight_index + 1]  # Hidden-to-hidden weights
@@ -121,8 +127,8 @@ class GRUInt(Operator):
             assert i2h_bias.dtype == h2h_bias.dtype == np.int32, "GRUInt on venusA requires int32 biases"
             assert i2h_bias.shape == h2h_bias.shape == (self.attrs["hidden_size"] * 3,), "GRUInt on venusA bias shape mismatch"
             assert X.shape[2] == self.attrs["input_size"], "GRUInt on venusA input_size mismatch"
-            history_h = inputs[1]
-            if len(history_h.shape) != 0:
+            history_h = inputs[1] if len(inputs) == 6 else None
+            if history_h is not None and len(history_h.shape) != 0:
                 if history_h.dtype != np.int8:
                     history_h.dtype = np.int8
                 batch = X.shape[0] if self.attrs["batch_first"] else X.shape[1]
@@ -222,9 +228,6 @@ class GRUInt(Operator):
             assert X.mem_type == MemType.SHARE_MEM, "GRUInt on venus requires SHARE_MEM input"
             assert self.outputs[0].mem_type == MemType.SHARE_MEM, "GRUInt on venus requires SHARE_MEM output"
             assert self.outputs[1].mem_type == MemType.SHARE_MEM, "GRUInt on venus requires SHARE_MEM hidden output"
-            assert ALIGN8(self.attrs["input_size"]) * ALIGN4(hidden_size * 3) <= 32768, \
-                "GRUInt on venus input weight matrix exceeds capacity"
-            assert ALIGN8(hidden_size) * ALIGN4(hidden_size * 3) <= 32768, "Hidden size must be aligned to 4 and 8"
             workspace_size = hidden_size * 4 * 3 * 2
             for parameter in self.inputs[self.weight_index:self.weight_index + 4]:
                 assert parameter.mem_type == MemType.SHARE_MEM or parameter.has_data(), \
@@ -242,7 +245,7 @@ class GRUInt(Operator):
                assert ALIGN4(B) * ALIGN8(T * L) <= 65536, "GRUInt on venusA batch_first input transpose exceeds Luna limit"
                assert ALIGN4(T * hidden_size) * ALIGN8(B) <= 65536, "GRUInt on venusA output transpose exceeds Luna limit"
                assert ALIGN4(hidden_size) * ALIGN8(B) <= 65536, "GRUInt on venusA hidden transpose exceeds Luna limit"
-               workspace_size += B * T * L
+               workspace_size = max(ALIGN4(B * T * L) + workspace_size, B * T * hidden_size)
         else:
             assert X.mem_type == MemType.SHARE_MEM, "GRUInt on arcs requires SHARE_MEM input"
             assert self.outputs[0].mem_type == MemType.SHARE_MEM, "GRUInt on arcs requires SHARE_MEM output"
@@ -256,6 +259,13 @@ class GRUInt(Operator):
         for parameter in self.inputs[self.weight_index:self.weight_index + 4]:
             assert parameter.mem_type == MemType.SHARE_MEM or parameter.has_data(), \
                 f"GRUInt on {platform} requires local or DMA-relocatable constant parameters"
+        seq_len = _static_sequence_length(X, layout)
+        staging = 0 if seq_len == 1 else rnn_stage_bytes(
+            self.inputs[self.weight_index:self.weight_index + 4],
+            self.attrs["input_size"], hidden_size,
+            platform, gate_count=3)
+        if staging:
+            workspace_size = (workspace_size + 15) // 16 * 16 + staging
         return [Tensor.from_shape([workspace_size], np.int8, MemType.SHARE_MEM)]
 
     def pack_params(self):

@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config GCP_CJSON
+	bool "Enable cjson"
+	default n

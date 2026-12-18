@@ -201,6 +201,10 @@ class LinearInt(Operator):
             assert self.attrs["transB"] == 1, "LinearInt on venusA runtime only supports transB=1"
             M = int(np.prod(data.shape[:-1]))
             N = data.shape[-1]
+            if data.dtype == np.int8 and out.dtype == np.int8:
+                # Match the runtime row loop: transpose and accumulate one
+                # independent M tile instead of staging the whole sequence.
+                M = min(M, max(1, min(32, 65536 // max(ALIGN8(N), 1))))
             if self.attrs['transB'] == 0:
                 L = weight.shape[1]
                 assert N == weight.shape[0], "N must be equal to weight shape 0 when transB =0"
@@ -341,6 +345,15 @@ class LinearInt(Operator):
 
             split_input_size = split_M * N
             split_output_size = split_M * L
+            symbolic_shape = getattr(data, "symbolic_shape", None)
+            if split_left and symbolic_shape is not None and any(
+                    is_sympy(dim) for dim in symbolic_shape[:-1]):
+                # A smaller dynamic M can stop row splitting and require a larger
+                # full-output accumulator than the blocks used at maximum M.
+                max_unsplit_M = (65536 // ALIGN8(N) // 4) * 4
+                workspace_M = max(split_M, min(M, max_unsplit_M))
+                split_input_size = workspace_M * N
+                split_output_size = workspace_M * L
             if len(self.inputs) > 2:
                 if data.mem_type != MemType.SHARE_MEM:
                     workspace_size = ALIGN4(max(split_input_size, split_output_size)

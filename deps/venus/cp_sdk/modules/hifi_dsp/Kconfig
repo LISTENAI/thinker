@@ -1,0 +1,5 @@
+config HIFI_DSP
+    bool "Enable HIFI_DSP"
+    default n
+    help
+        Enable HIFI_DSP

@@ -1,0 +1,5 @@
+orsource "audio_service/Kconfig"
+orsource "thinker_service/Kconfig"
+orsource "vad_service/Kconfig"
+orsource "wasm_service/Kconfig"
+orsource "components/Kconfig"

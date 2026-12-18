@@ -1,0 +1,12 @@
+config OPI_CPY
+    bool "Enable OPI_CPY"
+    default n
+    help
+        Enable OPI_CPY
+
+config OPI_CPY_SIMPLE_MEMCPY
+    bool "Use simple memcpy instead of DMA"
+    default n
+    depends on OPI_CPY
+    help
+        If enabled, will use simple memcpy instead of DMA for memory operations

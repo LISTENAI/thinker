@@ -1,0 +1,22 @@
+orsource "audio_frameworks/Kconfig"
+orsource "auth/Kconfig"
+orsource "bsp/Kconfig"
+orsource "cjson/Kconfig"
+orsource "crc32/Kconfig"
+orsource "crc32_sw/Kconfig"
+orsource "csk_heap/Kconfig"
+orsource "debug/Kconfig"
+orsource "driver/Kconfig"
+orsource "hifi_dsp/Kconfig"
+orsource "luna/Kconfig"
+orsource "opi_cpy/Kconfig"
+orsource "ringbuf/Kconfig"
+orsource "vad_framework/Kconfig"
+orsource "xaf/Kconfig"
+orsource "xos/Kconfig"
+
+config WAMR_HIFI4
+    bool "Enable wamr hifi4"
+    default n
+    help 
+        Enable wamr hifi4

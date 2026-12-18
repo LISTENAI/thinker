@@ -1,0 +1,6 @@
+{
+  "flash_base": "0x30000000",
+  "flash_size": "0x01000000",
+  "model_address": "0x30060000",
+  "input_alignment": "0x1000"
+}

@@ -14,6 +14,55 @@
 #endif
 #include "thinker_define.h"
 
+/*
+ * Linger defines FLOOR_ADD as floor(x + 0.5).  A signed arithmetic right
+ * shift is floor(x) for negative fixed-point values, so it is not equivalent
+ * for the int32 output path when the quantization mode is FLOOR_ADD.
+ */
+static int32_t linearint_floor_add_i64(int64_t value, int32_t src_shift,
+                                       int32_t dst_shift) {
+    /*
+     * Linger's high-precision output quantizer converts the floating-point
+     * Linear result to float32 before multiplying by scale_o.  Reproduce
+     * that ordering here; rounding the integer accumulator directly would
+     * differ for values close to a float32 precision boundary.
+     */
+    float dequant = ldexpf((float)value, -src_shift);
+    float scaled = ldexpf(dequant, dst_shift);
+    int64_t quotient = (int64_t)floorf(scaled + 0.5f);
+    if (quotient > INT32_MAX) {
+        return INT32_MAX;
+    }
+    if (quotient < INT32_MIN) {
+        return INT32_MIN;
+    }
+    return (int32_t)quotient;
+}
+
+/*
+ * The VenusA Luna int16->int32 kernel does not expose FLOOR_ADD semantics.
+ * Its shift=0 mode also has a different fixed-point range, so calculate this
+ * one high-precision path directly from the transposed operands instead of
+ * trying to post-process an already shifted result.
+ */
+static void linearint_i16_i16_i32_floor_add(const int16_t *weight,
+                                            const int16_t *input,
+                                            const int32_t *bias,
+                                            int32_t *output,
+                                            int32_t rows, int32_t cols,
+                                            int32_t batch, int32_t src_shift,
+                                            int32_t dst_shift) {
+    for (int32_t m = 0; m < batch; ++m) {
+        for (int32_t l = 0; l < rows; ++l) {
+            int64_t value = bias != NULL ? bias[l] : 0;
+            for (int32_t n = 0; n < cols; ++n) {
+                value += (int64_t)weight[l * cols + n] * input[n * batch + m];
+            }
+            output[l * batch + m] = linearint_floor_add_i64(value, src_shift, dst_shift);
+        }
+    }
+}
+
 
 /**
  * @brief Linear transformation with integer quantization
@@ -68,6 +117,24 @@ if (!((input->dtype_ == Int8  && (weight->dtype_ == Int4 || weight->dtype_ == In
     int32_t input_num =  M * N;
     int32_t output_num = M * L;
     int32_t weight_size = L * N;
+    if (input->dtype_ == Int8 && output->dtype_ == Int8) {
+        int32_t tile_rows = MAX(1, MIN(32, 65536 / MAX(ALIGN8(N), 1)));
+        if (M > tile_rows) {
+            tTensor tile_input = *input;
+            tTensor tile_output = *output;
+            tile_input.shape_.ndim_ = tile_output.shape_.ndim_ = 2;
+            tile_input.shape_.dims_[1] = N;
+            tile_output.shape_.dims_[1] = L;
+            for (int32_t first = 0; first < M; first += tile_rows) {
+                int32_t rows = MIN(tile_rows, M - first);
+                tile_input.shape_.dims_[0] = tile_output.shape_.dims_[0] = rows;
+                tile_input.dptr_ = input->dptr_ + first * N;
+                tile_output.dptr_ = output->dptr_ + first * L;
+                THINKER_RET_CHECK(linearint_luna(&tile_input, weight, bias, attrs, workspace, &tile_output), "linear_row_tile");
+            }
+            return T_SUCCESS;
+        }
+    }
     // Validate weight dimensions
     if (weight->shape_.dims_[n_dim - 1] != new_shape.dims_[n_dim - 1]) {
         return T_ERR_INVALID_DATATYPE;
@@ -536,7 +603,12 @@ if (workspace_size < (MAX(input_size , output_size) * 2)) {
                     THINKER_RET_CHECK(API_LIB(scale_i32i32o32)(dst_tmp, scale_out, dst_tmp, M * L, 0), "luna_scale_i32i32o32");
                 }
                 else {
-                    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i16i16i32o32)(p_weight_i16, p_src_i16, p_bias, dst_tmp, L, N, M, shift), "luna_split_mat_mul_bias_i16i16i32o32");
+                    if (attrs->quant_type == 1 && shift > 0) {
+                        linearint_i16_i16_i32_floor_add(p_weight_i16, p_src_i16, p_bias, dst_tmp, L, N, M,
+                                                        q_i + q_w, q_o);
+                    } else {
+                        THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i16i16i32o32)(p_weight_i16, p_src_i16, p_bias, dst_tmp, L, N, M, shift), "luna_split_mat_mul_bias_i16i16i32o32");
+                    }
                 }
 
                 if (ALIGN2(L) * ALIGN4(M) <= 32768) {
@@ -570,7 +642,12 @@ if (workspace_size < (MAX(input_size, output_size) + output_size)) {
                     THINKER_RET_CHECK(API_LIB(scale_i32i32o32)(dst_tmp, scale_out, dst_tmp, M * L, 0), "luna_scale_i32i32o32");
                 }
                 else {
-                    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i16i16i32o32)(p_weight_i16, p_src_i16, p_bias, dst_tmp, L, N, M, shift), "luna_split_mat_mul_bias_i16i16i32o32");
+                    if (attrs->quant_type == 1 && shift > 0) {
+                        linearint_i16_i16_i32_floor_add(p_weight_i16, p_src_i16, p_bias, dst_tmp, L, N, M,
+                                                        q_i + q_w, q_o);
+                    } else {
+                        THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i16i16i32o32)(p_weight_i16, p_src_i16, p_bias, dst_tmp, L, N, M, shift), "luna_split_mat_mul_bias_i16i16i32o32");
+                    }
                 }
                 if (ALIGN2(L) * ALIGN4(M) <= 32768) {
 #if THINKER_RUNTIME_CHECK

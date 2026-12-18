@@ -15,6 +15,7 @@
 #include "luna/luna_matrix_math.h"
 #define API_LIB(api) luna_##api
 #endif
+#include "../rnn_stream.h"
 
 
 /**
@@ -41,6 +42,7 @@ typedef struct _bigru_param {
     void *p_hw;            // Pointer to hidden-to-hidden weights
     void *p_ib;            // Pointer to input bias
     void *p_hb;            // Pointer to hidden bias
+    int8_t *stage;
 } gru_param_t;
 
 static int32_t requant_i32_inplace(int32_t *data, int32_t size, int32_t src_q, int32_t dst_q) {
@@ -100,7 +102,9 @@ static int32_t gru_luna_inner(gru_param_t *params, int32_t t, int8_t *p_input, i
     int32_t *p_out2 = p_out1 + hidden_size * 3 * batch_size;
 
     // Compute input contributions for all gates [W_ir, W_iz, W_in] * x_t
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_iw_weight, p_in, p_ib_bias, p_out1, hidden_size * 3, input_size, batch_size, 0), "luna_split_mat_mul_bias_i8i8i32o32");
+    THINKER_RET_CHECK(rnn_matmul(p_iw_weight, p_in, p_ib_bias, p_out1,
+                     hidden_size * 3, input_size, batch_size, params->stage,
+                     input_size, hidden_size, 3), "rnn_matmul");
     
     // Adjust quantization for input contributions
     int32_t input_scale_diff = active_q_in - ib_q;
@@ -111,7 +115,9 @@ static int32_t gru_luna_inner(gru_param_t *params, int32_t t, int8_t *p_input, i
     }
 
     // Compute hidden contributions for all gates [W_hr, W_hz, W_hn] * h_{t-1}
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_hw_weight, p_h_in, p_hb_bias, p_out2, hidden_size * 2, hidden_size, batch_size, 0), "luna_split_mat_mul_bias_i8i8i32o32");
+    THINKER_RET_CHECK(rnn_matmul(p_hw_weight, p_h_in, p_hb_bias, p_out2,
+                     hidden_size * 2, hidden_size, batch_size, params->stage,
+                     input_size, hidden_size, 3), "rnn_matmul");
 
     // Adjust quantization for hidden contributions
     int32_t hidden_scale_diff = active_q_in - hb_q;
@@ -141,10 +147,10 @@ static int32_t gru_luna_inner(gru_param_t *params, int32_t t, int8_t *p_input, i
     
     // Step 2: Compute W_hn·(r_t ⊙ h_{t-1}) + b_hn
     int32_t *p_hidden_state_prehidden = (int32_t *)p_out2;
-    THINKER_RET_CHECK(API_LIB(split_mat_mul_bias_i8i8i32o32)(p_hw_weight + 2 * hidden_size * hidden_size, 
-                                                            p_h_reset, p_hb_bias + 2 * hidden_size, 
-                                                            p_hidden_state_prehidden, hidden_size, 
-                                                            hidden_size, batch_size, 0), "luna_split_mat_mul_bias_i8i8i32o32"); // hb_q
+    THINKER_RET_CHECK(rnn_matmul(p_hw_weight + 2 * hidden_size * hidden_size,
+                     p_h_reset, p_hb_bias + 2 * hidden_size,
+                     p_hidden_state_prehidden, hidden_size, hidden_size,
+                     batch_size, params->stage, input_size, hidden_size, 3), "rnn_matmul"); // hb_q
     
     if (hidden_scale_diff > 0) {
         THINKER_RET_CHECK(API_LIB(scale_i32i32o32)(p_hidden_state_prehidden, 1 << hidden_scale_diff, p_hidden_state_prehidden, hidden_size * batch_size, 0), "luan_scale_i32i32o32");
@@ -216,8 +222,6 @@ int32_t gruint_luna(tTensor *input, tTensor *history_h, tTensor *i2h_w, tTensor 
                           h2h_w->dptr_ == 0 || i2h_bias->dptr_ == 0 ||
                           h2h_bias->dptr_ == 0 || output->dptr_ == 0 ||
                           hidden_o->dptr_ == 0 || input->mem_.type_ != 2 ||
-                          i2h_w->mem_.type_ != 2 || h2h_w->mem_.type_ != 2 ||
-                          i2h_bias->mem_.type_ != 2 || h2h_bias->mem_.type_ != 2 ||
                           output->mem_.type_ != 2 || hidden_o->mem_.type_ != 2 ||
                           (history_h->shape_.ndim_ != 0 &&
                            (history_h->dptr_ == 0 || history_h->mem_.type_ != 2))) {
@@ -265,6 +269,9 @@ int32_t gruint_luna(tTensor *input, tTensor *history_h, tTensor *i2h_w, tTensor 
     gru_param.p_hw = (void *)h2h_w->dptr_;
     gru_param.p_ib = (void *)i2h_bias->dptr_;
     gru_param.p_hb = (void *)h2h_bias->dptr_;
+    THINKER_RET_CHECK(rnn_stage_init(i2h_w, h2h_w, i2h_bias, h2h_bias,
+                     params->input_size, params->hidden_size, 3, batch_size, workspace,
+                     scratch_bytes, &gru_param.stage), "rnn_stage_init");
 
     int32_t go_forward = gru_param.go_forward;
     int32_t step_size = gru_param.input_size * gru_param.batch_size;

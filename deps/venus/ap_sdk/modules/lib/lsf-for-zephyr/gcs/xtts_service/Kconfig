@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config XTTS_REQ_MAX_TIMEOUT
+    int "XTTS Request Max Timeout"
+    default 300
+    help
+        XTTS Request Max Timeout in second

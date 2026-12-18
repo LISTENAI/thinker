@@ -61,6 +61,14 @@ void dequant32bit(int32_t *src, float *dst, int32_t size, int8_t scale);  // Deq
 void convert_4bitto8bit(int8_t *dst, int8_t *src, int32_t size);  // Convert 4-bit to 8-bit with sign extension
 void convert_4bitto32bit(int32_t *dst, int8_t *src, int32_t size);  // Convert 4-bit to 32-bit with sign extension
 
+// Venus/ARCS DMA helpers: dma_wait_complete hangs when no transfer is in
+// flight, so track in-flight transfers explicitly (VenusA already does this
+// internally with its own counter).
+#if defined(THINKER_USE_VENUS) || defined(THINKER_USE_ARCS)
+void thinker_dma_wait(void);
+void thinker_dma_cpy_async(void *dst, const void *src, int32_t size);
+#endif
+
 // Venus-specific functions
 #ifdef THINKER_USE_VENUS
 void lunaDmaInit(void);                            // Initialize Luna DMA

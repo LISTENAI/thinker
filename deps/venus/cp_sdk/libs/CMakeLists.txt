@@ -1,0 +1,1 @@
+cpsdk_add_subdirectory_ifdef(CONFIG_THINKER_LIB thinker)

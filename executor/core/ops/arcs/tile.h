@@ -7,6 +7,14 @@
 #include "core/comm/thinker_log.h"
 #include "core/comm/utils.h"
 
+#ifdef THINKER_USE_NNBLAS
+#include "nnblas/nnblas_basic_math.h"
+#define API_LIB(api) nnblas_##api
+#else
+#include "luna/luna_math.h"
+#define API_LIB(api) luna_##api
+#endif
+
 
 /**
  * @brief Tile int8 tensor by repeating elements according to repeat pattern
@@ -18,9 +26,19 @@
  * @param repeat Repeat factors for each dimension
  * @param in_size Input tensor size
  */
+static void tile_copy(int8_t *dst, int8_t *src, uint32_t size, int32_t dst_psram) {
+    if (dst_psram && (size & 3U) == 0) {
+        opi_psram_cpy_out(dst, src, size);
+    } else if (dst_psram) {
+        cpu_memcpy(dst, src, size);
+    } else {
+        API_LIB(memcpy_i8o8)(dst, src, size);
+    }
+}
+
 static void tile_int8(int8_t *input, int8_t *output, int32_t ndim,
                const uint32_t *inShape, const uint32_t *outShape,
-               int64_t *repeat, int32_t in_size) 
+               int64_t *repeat, int32_t in_size, int32_t dst_psram) 
 {
     // Step 1: Place original values in correct positions
     uint32_t ishape_last = inShape[ndim - 1];
@@ -36,7 +54,7 @@ static void tile_int8(int8_t *input, int8_t *output, int32_t ndim,
             os += (istmp % inShape[ndim - 2 - i]) * ostride;
             istmp = istmp / inShape[ndim - 2 - i];
         }
-        opi_psram_cpy_out(output + os, input + is * ishape_last, sizeof(int8_t) * ishape_last);
+        tile_copy(output + os, input + is * ishape_last, ishape_last, dst_psram);
     }
 
     // Step 2: Repeat elements along each dimension
@@ -64,7 +82,7 @@ static void tile_int8(int8_t *input, int8_t *output, int32_t ndim,
 
             // Repeat the data
             for (int32_t r = 1; r < repeat[od]; r++) {
-                opi_psram_cpy_out(output + ros + r * len, output + ros, sizeof(int8_t) * len);
+                tile_copy(output + ros + r * len, output + ros, len, dst_psram);
             }
         }
         
@@ -105,7 +123,8 @@ int32_t tile_luna(tTensor *X, tTensor *xRepeat, tTensor *Y)
     // Dispatch based on data type
     int8_t *input = (int8_t *)X->dptr_;
     int8_t *output = (int8_t *)Y->dptr_;
-    tile_int8(input, output, ndim, inShape, outShape, repeat, size);
+    tile_int8(input, output, ndim, inShape, outShape, repeat, size,
+              Y->mem_.type_ == 1);
 
     return T_SUCCESS;
 }

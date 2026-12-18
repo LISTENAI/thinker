@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menu "GCL SCANOCR MENU"
+
+config GCL_SCANOCR_STREAM_THREAD_PRIORITY
+	int "scancor image stream thread priority"
+	default 0
+
+config GCL_SCANOCR_STREAM_THREAD_STACK_SIZE
+	int "scancor image stream thread stack size in bytes"
+	default 1024
+
+endmenu

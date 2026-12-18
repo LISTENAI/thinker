@@ -22,7 +22,7 @@
 
 ### 2.1 修改默认编译脚本
 
-可直接编辑 `scripts/x86_linux.sh` 中对应的 CMake 选项，例如：
+可直接编辑 `scripts/x86_linux.sh` 中对应的 CMake 选项，例如（这些开关尚未全部提供同名环境变量入口）：
 
 ```bash
 -DTHINKER_PROFILE=ON \
@@ -120,6 +120,8 @@ workspace/data/<tensor_name>##_<shape>.txt
 1. 在 x86/Linux 仿真环境使用固定输入跑一遍，记录 CRC 输出。
 2. 在板端使用相同输入、相同资源文件再次运行并记录 CRC。
 3. 从首个 CRC 不一致的张量开始，继续结合 dump 或 `tvalidator` 做深入定位。
+
+如需自动化完成芯片端与仿真端的逐层 CRC 比对，可直接使用 `tchipchecker`，见 [`./thinker_chipcheck.md`](./thinker_chipcheck.md)。
 
 ## 6. 推荐调试路径
 

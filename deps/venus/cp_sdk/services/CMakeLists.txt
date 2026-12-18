@@ -1,0 +1,7 @@
+add_subdirectory(common)
+
+cpsdk_add_subdirectory_ifdef(CONFIG_AUDIO_SERVICE audio_service)
+cpsdk_add_subdirectory_ifdef(CONFIG_THINKER_SERVICE thinker_service)
+cpsdk_add_subdirectory_ifdef(CONFIG_VAD_SERVICE vad_service)
+cpsdk_add_subdirectory_ifdef(CONFIG_WASM_SERVICE wasm_service)
+cpsdk_add_subdirectory_ifdef(CONFIG_COMPONENTS components)

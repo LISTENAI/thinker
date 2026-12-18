@@ -1,0 +1,4 @@
+name: components
+build:
+  cmake: .
+  kconfig: Kconfig

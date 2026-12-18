@@ -1,0 +1,9 @@
+menu "service"
+
+rsource "prefetch/Kconfig"
+rsource "res_load_flow/Kconfig"
+rsource "res/Kconfig"
+rsource "service_manager/Kconfig"
+rsource "disk_mem/Kconfig"
+
+endmenu

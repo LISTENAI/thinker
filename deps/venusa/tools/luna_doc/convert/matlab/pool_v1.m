@@ -1,0 +1,433 @@
+%%%%%%%%%%%%%%%%%%%%%%
+%% parameter config %%
+%%%%%%%%%%%%%%%%%%%%%%
+infmap_w = 31;
+infmap_h = 6;
+infmap_c = 28;
+
+stride_w = 1;
+stride_h = 4;
+
+kernel_w = 15;
+kernel_h = 12;
+
+paddin_wl = 5;
+paddin_wr = 14;
+paddin_ht = 0;
+paddin_hb = 8;
+
+i_addr = 64;
+o_addr = 10000;
+
+iord_256b_en = 1;
+
+
+rscale = 0;
+o_precision = 32; %pooling_max surport only 8bit
+
+% 'MAX' 'MEAN'
+pooling_type = {'MEAN','MAX'};
+id = 2;
+
+case_name = strcat('pooling_',pooling_type{id});
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%% generate NPU asm file %%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%AHB master parameter%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+hprot       = 0*(2^15);%[18:15]
+hmasterlock = 0*(2^14);%[14]
+huser       = 0*(2^11);%[13:11]
+huser_en    = 0*(2^10);%[10]
+hburst      = 2*(2^7);%[9:7]  0:signle 1:incr 2:fix4 3:fix8 4:fix16
+hburst_len  = 5*(2^0);%[6:0]
+
+ahb_param = hprot + hmasterlock + huser + huser_en + hburst + hburst_len;
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+%%%%%%%%%%%%% generate mva config file %%%%%%%%%%%%%%%%%%%%%%%
+
+if(relu)
+    cnn_shift_total = (rscale+64)+(63)*2^8+relu*2^15;
+else
+    cnn_shift_total = (rscale+64)+(rscale+prelu_param+64)*2^8+prelu*2^15;
+end
+
+%pe_core config------------------------------------------------------
+mask_case = mod(ceil((mod(paddin_wl,8*stride_w))/stride_w),8);
+
+%ow_1st_num  = 8-floor((kernel_w-1-paddin_wl)/stride_w);
+ow_1st_num  = mask_case+1;
+if(oufmap_w < ow_1st_num)
+	ow_first_num = oufmap_w;
+    ow_1st_msk   = 2^8-2^(8-ow_1st_num)-(2^(ow_1st_num-oufmap_w)-1)*2^(8-(ow_1st_num-oufmap_w));
+else
+    ow_first_num = ow_1st_num;
+    ow_1st_msk   = 2^8-2^(8-ow_1st_num);
+end
+
+ow_minus_1st = oufmap_w - ow_first_num ;
+
+if(mod(ow_minus_1st,8)==0)
+    if(ow_minus_1st==0)
+	    ow_last_num = 0;
+    else
+	    ow_last_num = 8;
+    end
+else
+    ow_last_num = mod(ow_minus_1st,8);
+end
+ow_last_msk = 2^ow_last_num-1;
+
+ow_num = ceil(ow_minus_1st/8);
+
+stride_w_addr = mod(paddin_wl,stride_w);
+
+paddin_hb_real = (oufmap_h-1)*stride_h+kernel_h-paddin_ht-infmap_h;%paddin_hb
+
+%--------master1-------
+%if(mod(paddin_ht,2)==1)
+if(paddin_ht~=0)
+  fmap_addr   = i_addr - infmap_w;
+else
+  fmap_addr   = i_addr;
+end
+if(fmap_addr < 0)
+  fmap_addr = fmap_addr + 2^32;
+end
+%AHB master parameter%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+hprot       = 0*(2^15);%[18:15]
+hmasterlock = 0*(2^14);%[14]
+huser       = 0*(2^11);%[13:11]
+huser_en    = 0*(2^10);%[10]
+hburst      = 2*(2^7);%[9:7]  0:signle 1:incr 2:fix4 3:fix8 4:fix16
+hburst_len  = 5*(2^0);%[6:0]
+
+ahb_param = hprot + hmasterlock + huser + huser_en + hburst + hburst_len;
+%--------------------------------------------------------------------
+
+
+fid1= fopen('./test.s','w');
+fprintf(fid1,'//================================================\n');
+fprintf(fid1,'//load weight\n');
+fprintf(fid1,'//================================================\n');
+fprintf(fid1,'//connect ----------------------------------------\n');
+fprintf(fid1,'mnts sel=iord,ch0=m1\n');
+fprintf(fid1,'mnts sel=mas1,p0=iord0\n');
+fprintf(fid1,'mnts sel=slv,din=m1\n');
+fprintf(fid1,'mnts sel=mem,wr=on\n');
+fprintf(fid1,'//master1 -----------------------------------------\n');
+fprintf(fid1,'rst sel=reset,regtab1,regtab2,regtab3\n');
+fprintf(fid1,'setrl r8, #%d\n',mod(kernel_addr,2^16));
+fprintf(fid1,'setrh r8, #%d\n',floor(kernel_addr/2^16));
+fprintf(fid1,'setrl r12, #%d\n',mod(ceil(infmap_c/8)*kernel_w*ceil(kernel_h/2),2^16));
+fprintf(fid1,'setrl r13, #1\n');
+fprintf(fid1,'setrh r13, #1\n');
+fprintf(fid1,'setrl r14, #1\n');
+fprintf(fid1,'ares mode=master1,io=1,idle=0,extend=0,step=16\n');
+fprintf(fid1,'//slave ------------------------------------------\n');
+fprintf(fid1,'setrl r18,#%d     //W[15: 0]\n',ceil(infmap_c/8)*kernel_w*ceil(kernel_h/2)*16);
+fprintf(fid1,'setrh r18,#1      //H[15: 0]\n');  
+fprintf(fid1,'setrl r19,#1      //C[15: 0]\n');
+fprintf(fid1,'setrh r19,#0      //lm_base_addr\n');
+fprintf(fid1,'setrl r20,#4096   //grp_oft_addr0[15: 0]\n');
+fprintf(fid1,'dstm0 slave0,mode=normal,blk=0,precision=0\n');
+fprintf(fid1,'dstm0 slave0,inband=128bit,outband=128bit\n');
+fprintf(fid1,'//------------------------------------------------\n');
+fprintf(fid1,'init start-master1,start-slave0\n');
+fprintf(fid1,'wait slave0\n');
+
+fprintf(fid1,'//================================================\n');
+fprintf(fid1,'//load feature map\n');
+fprintf(fid1,'//================================================\n');
+fprintf(fid1,'//connect ----------------------------------------\n');
+fprintf(fid1,'mnts sel=iord,ch0=m1\n');
+fprintf(fid1,'mnts sel=mas1,p0=iord0\n');
+fprintf(fid1,'mnts sel=slv,din=m1\n');
+fprintf(fid1,'mnts sel=mem,wr=on\n');
+fprintf(fid1,'//master1 -----------------------------------------\n');
+fprintf(fid1,'rst sel=reset,regtab1,regtab2,regtab3\n');
+fprintf(fid1,'setrl r8, #%d\n',mod(fmap_addr,2^16));
+fprintf(fid1,'setrh r8, #%d\n',floor(fmap_addr/2^16));
+fprintf(fid1,'setrl r9, #%d\n',mod(infmap_w,2^16));
+fprintf(fid1,'setrh r9, #%d\n',floor(infmap_w/2^16));
+fprintf(fid1,'setrl r10, #%d\n',mod(infmap_w,2^16));
+fprintf(fid1,'setrh r10, #%d\n',floor(infmap_w/2^16));
+%if(mod(paddin_ht,2)==1)
+if(paddin_ht~=0)
+  fprintf(fid1,'setrl r13, #%d\n',infmap_h+1);
+else 
+  fprintf(fid1,'setrl r13, #%d\n',infmap_h);
+end
+fprintf(fid1,'setrl r11, #%d\n',mod(infmap_w*infmap_h,2^16));
+fprintf(fid1,'setrh r11, #%d\n',floor(infmap_w*infmap_h/2^16));
+
+fprintf(fid1,'setrl r12, #%d\n',ceil(infmap_w/32));
+fprintf(fid1,'setrh r13, #%d\n',2);
+fprintf(fid1,'setrl r14, #%d\n',infmap_c);
+fprintf(fid1,'ares mode=master1,io=0,idle=0,extend=0,step=32\n');
+fprintf(fid1,'//slave --------------------------------------------\n');
+fprintf(fid1,'rst sel=reset,regtab1,regtab2,regtab3\n');
+fprintf(fid1,'setrl r18,#%d     //W[15: 0]\n',infmap_w);
+%if(mod(paddin_ht,2)==1)
+if(paddin_ht~=0)
+  fprintf(fid1,'setrh r18,#%d     //W[15: 0]\n',infmap_h+1);
+else
+  fprintf(fid1,'setrh r18,#%d     //H[15: 0]\n',infmap_h);  
+end
+fprintf(fid1,'setrl r19,#%d     //C[15: 0]\n',infmap_c*2);
+fprintf(fid1,'setrh r20,#1024   //grp_oft_addr1[15: 0]\n');%
+fprintf(fid1,'setrl r21,#2048   //grp_oft_addr2[15: 0]\n');%
+fprintf(fid1,'setrh r21,#3072   //grp_oft_addr3[15: 0]\n');%
+switch (pooling_type)
+    case 'MEAN'
+            fprintf(fid1,'dstm0 slave0,mode=rotate,blk=0,format=0,precision=0,stride=%d\n',floor(stride_w/2));
+    case 'MAX'
+            fprintf(fid1,'dstm0 slave0,mode=rotate,blk=0,format=0,precision=0,max-pool=1,stride=%d\n',floor(stride_w/2));
+end
+fprintf(fid1,'dstm0 slave0,inband=256bit,outband=512bit\n');
+fprintf(fid1,'//------------------------------------------------\n');
+fprintf(fid1,'init start-master1,start-slave0\n');
+fprintf(fid1,'wait slave0\n');
+
+fprintf(fid1,'//================================================\n');
+fprintf(fid1,'//Calculation\n');
+fprintf(fid1,'//================================================\n');
+fprintf(fid1,'//memory ------------------------------------------------\n');
+fprintf(fid1,'memc  mode=1,access=1,grp0=1,grp1=1,grp2=1,grp3=1\n');
+fprintf(fid1,'//connect -----------------------------------------------\n');
+fprintf(fid1,'setrl r8,#0x0101 \n');
+fprintf(fid1,'setrh r8,#0x0101 \n');
+fprintf(fid1,'mnts sel=mas0,p0=reg,p1=mem\n');
+fprintf(fid1,'mnts sel=mem,rd1=on\n');
+fprintf(fid1,'mnts sel=pe,row=m0l,col=m0h\n');
+fprintf(fid1,'mnts sel=iowr,din=pe\n');
+fprintf(fid1,'////master ------------------------------------------------\n');
+
+kw_padd_l_ext = mod((stride_w-mod(paddin_wl,stride_w)),stride_w);
+if(ceil((kernel_w+kw_padd_l_ext)/(stride_w*8))==ceil((paddin_wl+kw_padd_l_ext)/(8*stride_w)))
+    w_padd_l_ext = ceil(paddin_wl/(8*stride_w))-1;
+    w_padd_mask = 0;
+else
+    w_padd_l_ext =ceil(paddin_wl/(8*stride_w));
+    w_padd_mask = mod((paddin_wl+kw_padd_l_ext),8*stride_w)~=0;
+end
+
+paddin_wl_nor = paddin_wl+kw_padd_l_ext;
+kernel_w_nor  = kernel_w + kw_padd_l_ext;
+
+if(mod(infmap_w,8*stride_w)==0)
+  iw_remainder = 8*stride_w ;
+else
+  iw_remainder = mod(infmap_w,8*stride_w);
+end
+
+if(mod(kernel_w_nor,8*stride_w)==0)
+  kw_remainder = 8*stride_w;
+else
+  kw_remainder = mod(kernel_w_nor,8*stride_w);
+end
+
+paddin_wr_nor = oufmap_w*stride_w + kernel_w - stride_w - infmap_w - paddin_wl ;
+
+if(iw_remainder + paddin_wr_nor <= kw_remainder)
+  w_padd_r_ext = 0;
+else
+  w_padd_r_ext = ceil((iw_remainder + paddin_wr_nor -kw_remainder)/(8*stride_w));
+end
+
+c_map_cnt0 =  0;
+xc_map_cnt1 = 0;
+kw_map_cnt4 = kernel_w+kw_padd_l_ext;
+xkw_map_cnt5= 6;%3-mod(kernel_w-1,3);
+kh_map_cnt2 = ceil(kernel_h/2);
+xkh_map_cnt3= 1;
+w_map_cnt6=ceil((oufmap_w-1-ceil(paddin_wl/stride_w))/8)+1+w_padd_l_ext;
+xw_map_cnt7 = 0;
+h_map_cnt8  = oufmap_h;
+xh_map_cnt9 = 16;
+if(infmap_c<=4)
+        g_map_cnt10 = 1;
+else
+        g_map_cnt10 = 2;
+end
+xg_map_cnt11 = 0;
+if(infmap_c<=8)
+        gs_map_cnt12 = 1;
+else
+        gs_map_cnt12 = ceil(infmap_c/8);
+end
+xgs_map_cnt13= 0;
+
+c_stride_inf = 0 ;
+c_stride_ker = 0 ;
+
+kw_stride_inf = ceil(infmap_c/4); %ignore
+
+kw_stride_ker = ceil(infmap_c/8);
+kh_stride_inf = ceil(infmap_c/4)*ceil(infmap_w/8/stride_w)*stride_w*2;  %1 -> 2
+kh_stride_ker = kernel_w*ceil(infmap_c/8); 
+w_stride_inf  = ceil(infmap_c/4)*stride_w;
+w_stride_ker = 0;
+h_stride_inf = ceil(infmap_c/4)*ceil(infmap_w/8/stride_w)*stride_w*stride_h;%ceil(stride_h/2)*2;
+h_stride_ker = 0;%ignore
+g_stride_inf = 1;
+g_stride_ker = 0;
+gs_stride_inf = 2; 
+gs_stride_ker = 1;
+
+if(w_padd_l_ext==0 && paddin_ht==0)
+    inf_base_addr = 0;
+else
+        if(paddin_ht==0)
+                inf_base_addr = 2^32 - w_padd_l_ext * ceil(infmap_c/4) * stride_w ;
+        else
+                inf_base_addr = 2^32 - w_padd_l_ext * ceil(infmap_c/4) * stride_w - (paddin_ht-1)*kh_stride_inf/2;
+        end
+end
+if(kw_padd_l_ext==0)
+    ker_base_addr = 0;
+else
+    ker_base_addr = 2^32 - kw_padd_l_ext * ceil(infmap_c/8);
+end
+
+
+fprintf(fid1,'setrl r8, #%d   //S+T\n',  c_map_cnt0);
+fprintf(fid1,'setrh r8, #%d   //S+T\n', xc_map_cnt1);
+fprintf(fid1,'setrl r9, #%d   //R+W\n', kh_map_cnt2);
+fprintf(fid1,'setrh r9, #%d   //R+W\n',xkh_map_cnt3);
+fprintf(fid1,'ares mode=master0,sel=select0,chs[1111],sel_row0,cmc[01000100],ces[00]\n');
+fprintf(fid1,'setrl r8, #%d   //S+T\n', kw_map_cnt4);
+fprintf(fid1,'setrh r8, #%d   //S+T\n',xkw_map_cnt5);
+fprintf(fid1,'setrl r9, #%d   //R+W\n',  w_map_cnt6);
+fprintf(fid1,'setrh r9, #%d   //R+W\n', xw_map_cnt7);
+fprintf(fid1,'ares mode=master0,sel=select0,chs[1111],sel_row1,cmc[01000100],ces[00]\n');
+fprintf(fid1,'setrl r8, #%d   //S+T\n', h_map_cnt8 );
+fprintf(fid1,'setrh r8, #%d   //S+T\n',xh_map_cnt9 );
+fprintf(fid1,'setrl r9, #%d   //R+W\n', g_map_cnt10);
+fprintf(fid1,'setrh r9, #%d   //R+W\n',xg_map_cnt11);
+fprintf(fid1,'ares mode=master0,sel=select0,chs[1111],sel_row2,cmc[01000100],ces[00]\n');
+fprintf(fid1,'setrl r8, #%d   //S+T\n', gs_map_cnt12);
+fprintf(fid1,'setrh r8, #%d   //S+T\n',xgs_map_cnt13);
+fprintf(fid1,'setrl r9, #%d   //R+W\n', 0);
+fprintf(fid1,'setrh r9, #%d   //R+W\n', 0);
+fprintf(fid1,'ares mode=master0,sel=select0,chs[1111],sel_row3,cmc[01000100],ces[00]\n');
+fprintf(fid1,'ares mode=master0,sel=select1,sel_hold,or,en_from_sour1,sel_en_line1,elf[0001],efcs[10101010]\n');
+fprintf(fid1,'ares mode=master0,sel=select1,sel_hold,or,en_from_sour1,sel_en_line3,elf[0001],efcs[10101010]\n');
+%%%% infmap P1 address %%%%%
+fprintf(fid1,'setrl r10,#%d     \n', c_stride_inf);
+fprintf(fid1,'setrl r11,#%d     \n',kh_stride_inf);
+fprintf(fid1,'setrl r12,#%d     \n',kw_stride_inf);
+fprintf(fid1,'setrl r13,#%d     \n', w_stride_inf);
+fprintf(fid1,'setrl r19,#%d     //P1-lensel\n',3);
+fprintf(fid1,'setrl r20,#%d     //P10-BASEADDR\n',mod(   0+mod(inf_base_addr,2^16),2^16));
+fprintf(fid1,'setrh r20,#%d     //P11-BASEADDR\n',mod(1024+mod(inf_base_addr,2^16),2^16));   
+fprintf(fid1,'setrl r21,#%d     //P12-BASEADDR\n',mod(2048+mod(inf_base_addr,2^16),2^16));
+fprintf(fid1,'setrh r21,#%d     //P13-BASEADDR\n',mod(3072+mod(inf_base_addr,2^16),2^16));
+fprintf(fid1,'ares mode=master0,sel=select2,sel_port1,sel_low8,sel_master_over0,eac[0000],cas[01010101]\n');
+fprintf(fid1,'setrl r10,#%d     \n',  h_stride_inf);
+fprintf(fid1,'setrl r11,#%d     \n',  g_stride_inf);
+fprintf(fid1,'setrl r12,#%d     \n', gs_stride_inf);
+fprintf(fid1,'setrl r13,#%d     \n', 0);
+fprintf(fid1,'ares mode=master0,sel=select2,sel_port1,sel_high8,sel_master_over0,eac[0000],cas[00010101]\n');
+%%%% infmap P0 address %%%%
+fprintf(fid1,'setrl r10,#%d     \n', c_stride_ker);
+fprintf(fid1,'setrl r11,#%d     \n',kh_stride_ker);
+fprintf(fid1,'setrl r12,#%d     \n',kw_stride_ker);
+fprintf(fid1,'setrl r13,#%d     \n', w_stride_ker);
+fprintf(fid1,'setrl r19,#%d     //P0-lensel\n',1);
+fprintf(fid1,'setrl r20,#%d     //P00-BASEADDR\n',mod(4096+mod(ker_base_addr,2^16),2^16));
+%fprintf(fid1,'setrh r20,#%d     //P01-BASEADDR\n',mod(5120+mod(ker_base_addr,2^16),2^16));
+fprintf(fid1,'ares mode=master0,sel=select2,sel_port0,sel_low8,sel_master_over12,eac[0000],cas[01010101]\n');
+fprintf(fid1,'setrl r10,#%d     \n', h_stride_ker);
+fprintf(fid1,'setrl r11,#%d     \n', g_stride_ker);
+fprintf(fid1,'setrl r12,#%d     \n',gs_stride_ker);
+fprintf(fid1,'setrl r13,#%d     \n', 0);
+switch (pooling_type)
+    case 'MEAN'
+            fprintf(fid1,'setrl r17,#%d     \n',5+kernel_h*2^8);
+    case 'MAX'
+            fprintf(fid1,'setrl r17,#%d     \n',2+kernel_h*2^8+1*2^13+1*2^14);
+end
+fprintf(fid1,'setrh r17,#%d     \n',3*2+8*2^6);
+fprintf(fid1,'setrl r18,#%d     \n',kernel_w_nor+ log2(stride_w)*2^4+ log2(stride_h)*2^6+  paddin_wl_nor*2^8+ paddin_ht*2^12);
+fprintf(fid1,'setrh r18,#%d     \n',(kernel_h-paddin_hb_real-1)*2^2+ w_padd_l_ext*2^8+ w_padd_r_ext*2^10+ kw_padd_l_ext*2^13+ w_padd_mask*2^15);
+fprintf(fid1,'ares mode=master0,sel=select2,sel_port0,sel_high8,sel_master_over12,eac[0000],cas[00010101]\n');
+
+fprintf(fid1,'setrl r15,#%d                \n',0*16+0*4+1);
+fprintf(fid1,'ares mode=master0,sel=select3,rcils[0001],sel_counter_line0,sel_data_sour4,sel_dp1\n');
+fprintf(fid1,'setrh r16,#%d            \n',(log2(stride_w)+2)*2^8+2+32);% R rshift 32bit
+if(stride_w~=1)
+    fprintf(fid1,'ares mode=master0,sel=select3,rcils[0101],sel_counter_line1,sel_data_sour4,sel_dp1\n');
+else
+    fprintf(fid1,'ares mode=master0,sel=select3,rcils[0101],sel_counter_line1,sel_data_sour4,sel_dp1\n');
+end
+%fprintf(fid1,'setrl r17,#0x0200            \n');% R rshift 32bit
+%fprintf(fid1,'ares mode=master0,sel=select3,rcils[0100],sel_counter_line2,sel_data_sour4,sel_dp0\n');
+
+fprintf(fid1,'setrh r16,#0x0000            \n');% R rshift 32bit
+fprintf(fid1,'setrl r17,#0x0200            \n');% R rshift 32bit
+%fprintf(fid1,'setrl r15,#%d                \n',0);
+%fprintf(fid1,'setrl r16,#0x0004            \n');% S rshift 64bit
+% fprintf(fid1,'setrl r17,#%d                \n',1+mod(kernel_w_nor,8)*2^3+log2(stride_w)*2^6+log2(stride_h)*2^8+mod(paddin_wl_nor,8)*2^10+bias*2^13+shift_per_ch_en*2^15);
+% fprintf(fid1,'setrh r17,#%d                \n',(kernel_h-paddin_hb_real-1)*2^3+paddin_ht+8*2^6);
+% fprintf(fid1,'setrl r18,#%d                \n',floor(kernel_w_nor/8)*2^8+floor(paddin_wl_nor/8)*2^10);
+% fprintf(fid1,'setrh r18,#%d                \n',w_padd_l_ext*2^14+w_padd_mask*2^11+kw_padd_l_ext*2^10);
+
+fprintf(fid1,'ares mode=master0,sel=select3,rcils[0001],sel_counter_line0,sel_data_sour4,sel_dp0,dcl4\n');
+fprintf(fid1,'ares mode=master0,sel=select3,rcils[0100],sel_counter_line2,sel_data_sour4,sel_dp0,dcl4\n');
+
+fprintf(fid1,'//------------------ pe config -------------------------\n');
+fprintf(fid1,'rst sel=reset,regtab1,regtab2,regtab3\n');
+fprintf(fid1,'setrl r21, #0x%x                   \n',ow_last_msk*2^8+ow_1st_msk);
+fprintf(fid1,'setrh r21, #0x%x       // OUT_W_NUM\n',ow_num);
+fprintf(fid1,'setrl r23, #0x%x       // SHIFT_VALUE \n',cnn_shift_total);
+fprintf(fid1,'setrh r23, #0x0010     // SHIFT_MODE  \n');
+if(strcmp(pooling_type,'MEAN'))
+    fprintf(fid1,'setrh r22, #0x0000     // SWTCH\n');
+    fprintf(fid1,'setrl r24, #0x0011     // MMAC0\n');
+    fprintf(fid1,'setrh r24, #0x0022     // MMAC1\n');
+    fprintf(fid1,'setrl r25, #0x0044     // MMAC2\n');
+    fprintf(fid1,'setrh r25, #0x0088     // MMAC3\n');
+else
+    fprintf(fid1,'setrh r22, #0x8888     // SWTCH\n');
+    fprintf(fid1,'setrl r24, #0x0011     // MMAC0\n');
+    fprintf(fid1,'setrh r24, #0x0022     // MMAC1\n');
+    fprintf(fid1,'setrl r25, #0x0044     // MMAC2\n');
+    fprintf(fid1,'setrh r25, #0x0088     // MMAC3\n');
+end
+fprintf(fid1,'setrl r26, #0x0084     // SIGN_DET\n');    
+fprintf(fid1,'setrh r26, #0x%x0%xA   // OUTPUT FORMAT\n',fdthr_mode+adder2_ext*8,log2(o_precision)-3);
+fprintf(fid1,'setrl r27, #%d         // INTEGR LENGTH\n',mod(ceil(infmap_c/8)*kernel_h-1,2^16));
+fprintf(fid1,'setrh r27, #%d         // INTEGR LENGTH\n',floor((ceil(infmap_c/8)*kernel_h-1)/2^16));
+if(strcmp(pooling_type,'MEAN'))
+    fprintf(fid1,'dprc  intgnet=1,comshift=3,outlayer=0,intgnet-mode=1,outlayer-mode=%d\n',5-log2(o_precision));
+else
+    fprintf(fid1,'dprc  intgnet=3,comshift=3,outlayer=0,intgnet-mode=5,outlayer-mode=%d\n',5-log2(o_precision));
+end
+fprintf(fid1,'//---------------- iow config -----------------\n');
+fprintf(fid1,'setrl r20,#%d    //address low  16bit\n',mod(o_addr,2^16));
+fprintf(fid1,'setrh r20,#%d    //address high 16bit\n',floor(o_addr/2^16));
+fprintf(fid1,'setrl r18,#%d    //channel length low  16bit\n', mod(oufmap_w*oufmap_h*o_precision/8,2^16));
+fprintf(fid1,'setrh r18,#%d    //channel length high 16bit\n',floor(oufmap_w*oufmap_h*o_precision/8/2^16));
+fprintf(fid1,'setrl r19,#%d    //channel number\n',infmap_c);
+fprintf(fid1,'setrl r21,#%d    //interval low  16bit\n'  ,mod(oufmap_w*oufmap_h*o_precision/8,2^16));
+fprintf(fid1,'setrh r21,#%d    //interval high 16bit\n',floor(oufmap_w*oufmap_h*o_precision/8/2^16));
+fprintf(fid1,'iowr bw=%dbit,ch3=1,ch2=1,ch1=1,ch0=1\n',o_precision*8);
+fprintf(fid1,'init start-master0,start-pe,start-iowr\n');
+fprintf(fid1,'wait iowr\n');
+fprintf(fid1,'wait interrupt\n');
+
+fclose(fid1);
+end
+
+
+
+
+
+
+
+
+

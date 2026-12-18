@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: BSD-3-Clause
+
+config QRCODE_IPC_THREAD_STACK
+	int "QRCODE IPC task stack size"
+	default 1024

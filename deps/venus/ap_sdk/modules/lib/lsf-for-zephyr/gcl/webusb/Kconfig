@@ -1,0 +1,56 @@
+config WEBUSB
+	bool "Decide to enable webusb"
+	default n
+	select USB_DEVICE_STACK
+	select USB_DEVICE_BOS
+	help 
+		This option enable the webusb library.
+
+if WEBUSB
+
+	config WEBUSB_IN_EP_IDX
+		int "Webusb in endpoint index"
+		default 0
+		range 0 6
+
+	config WEBUSB_OUT_EP_IDX
+		int "Webusb out endpoint index"
+		default 1
+		range 0 6
+
+	config WEBUSB_LOG_LEVEL_DBG
+		bool "Enable webusb print log"
+		default n
+
+	config USB_DEVICE_PID
+		hex
+		default 0x000A
+
+	config USB_DEVICE_PRODUCT
+		string "Webusb usb device product"
+		default "CSK View Finder"
+
+	config WEBUSB_URL
+		string "Webusb url"
+		default "tool.listenai.com/csk-view-finder-spd"
+
+	choice WEBUSB_URL_SCHEME
+		prompt "Webusb url scheme type"
+		default WEBUSB_URL_SCHEME_HTTPS
+		help
+			This option decide the webusb url scheme.
+
+	config WEBUSB_URL_SCHEME_HTTP
+		bool "http://"
+
+	config WEBUSB_URL_SCHEME_HTTPS
+		bool "https://"
+
+	endchoice
+
+	config WEBUSB_URL_SCHEME_TYPE
+			hex 
+			default 0x00 if WEBUSB_URL_SCHEME_HTTP
+			default 0x01 if WEBUSB_URL_SCHEME_HTTPS
+
+endif

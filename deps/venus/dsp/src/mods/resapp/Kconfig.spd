@@ -1,0 +1,23 @@
+config RES_SPD_BODY_DETECT_ADDR
+	hex "SPD body detect address"
+	default 0x1f4000
+
+config RES_SPD_BODY_DETECT_LENGTH
+	int "SPD body detect size"
+	default 1022320
+
+config RES_SPD_KEY_POINTS_ADDR
+	hex "SPD key points address"
+	default 0x2ee000
+
+config RES_SPD_KEY_POINTS_LENGTH
+	int "SPD key points size"
+	default 1189312
+
+config RES_SPD_SIT_POSE_ADDR
+	hex "SPD sit pose address"
+	default 0x411000
+
+config RES_SPD_SIT_POSE_LENGTH
+	int "SPD sit pose size"
+	default 269168

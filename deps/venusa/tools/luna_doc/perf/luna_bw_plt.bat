@@ -1,0 +1,2 @@
+python luna_bw_plt.py luna_validate_bf4691_bw_chip_20251027.txt
+pause

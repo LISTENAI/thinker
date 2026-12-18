@@ -5,27 +5,94 @@ from ..xsympy import is_sympy
 from ..graph import Tensor
 from ..graph import Graph, GraphEntry
 from ..enum_defines import DevType, MemType, ALIGN4, ALIGN16
+from .ops.utils.rnn_workspace import rnn_full_parameter_bytes, rnn_tile_dma_bytes
 
 WORKSPACE_NAME = "workspace"
-DMA_BUFFER1_NAME = "dma_buffer1"
-DMA_BUFFER2_NAME = "dma_buffer2"
+DMA_BUFFER_PREFIX = "dma_buffer_"
+
+# Operators whose constant inputs (weights / biases) can be prefetched into
+# shared memory through the runtime DMA list.
+DMA_OP_TYPES = {"Conv1dInt", "Conv2dInt", "ConvTranspose2dInt", "LinearInt",
+                "LSTMInt", "GRUInt", "LayerNormInt"}
 
 
-def sub_list(list1, list2):
-    list = []
-    for e in list1:
-        if e not in list2:
-            list.append(e)
-    return list
+# Buffers that require the stricter 16 byte alignment.  Workspace and DMA
+# buffers are named "<WORKSPACE_NAME>_<node>" / "<DMA_BUFFER_PREFIX><node>"
+# after being turned into per-node entries, so they are matched by prefix.
+def _is_align16_buffer(name: str) -> bool:
+    return name.startswith(WORKSPACE_NAME) or name.startswith(DMA_BUFFER_PREFIX)
+
+
+def dma_weight_size(node) -> int:
+    """Bytes transferred by one DMA entry: aligned constant inputs of a node."""
+    size = 0
+    for x in node.inputs:
+        if (x.tensor.mem_type != MemType.SHARE_MEM and x.is_constant()
+                and x.tensor.data is not None):
+            size += ALIGN16(len(x.tensor.data.tobytes()))
+    return size
+
+
+def rnn_sequence_length(node):
+    """Return the statically known sequence length for an RNN node."""
+    if node.op_type not in {'GRUInt', 'LSTMInt'} or not node.inputs:
+        return None
+    shape = node.inputs[0].tensor.shape
+    if len(shape) != 3:
+        return None
+    layout = node.attrs.get('batch_first', node.attrs.get('layout', 0))
+    return shape[1] if layout else shape[0]
+
+
+def prefetch_inputs(node):
+    """Return parameters eligible for one-shot graph-level RNN prefetch."""
+    if node.op_type in {'GRUInt', 'LSTMInt'}:
+        # A single-step RNN consumes its parameters once, so reuse the full
+        # graph DMA buffer. Multi-step RNNs keep one operator-local ping/pong
+        # allocation for the complete recurrent loop.
+        if rnn_sequence_length(node) != 1:
+            return []
+        if node.op_type == 'GRUInt':
+            start = 2 if len(node.inputs) == 6 else 1
+        else:
+            start = {5: 1, 6: 2, 7: 3, 8: 4}.get(len(node.inputs), 1)
+        return node.inputs[start:start + 4]
+    return node.inputs
+
+
+def rnn_prefetch_size(node):
+    """Return full or tile-sized graph DMA allocation for a weight node.
+
+    Static single-step RNNs reuse the graph DMA buffer (full or tile-sized);
+    multi-step RNNs return 0 so they keep the operator-local ping/pong staging
+    instead of a whole-parameter graph-level DMA entry.
+    """
+    params = prefetch_inputs(node)
+    params = [x for x in params if x.tensor.mem_type != MemType.SHARE_MEM and
+              x.is_constant() and x.tensor.data is not None]
+    if not params:
+        return 0
+    if node.op_type not in {'GRUInt', 'LSTMInt'} or rnn_sequence_length(node) != 1:
+        return sum(ALIGN16(len(x.tensor.data.tobytes())) for x in params)
+    full = rnn_full_parameter_bytes([x.tensor for x in params])
+    if full <= 64 * 1024:
+        return full
+    gate_count = 3 if node.op_type == 'GRUInt' else 4
+    scratch = node.op.get_workspace()[0].nbytes if node.op.get_workspace() else 0
+    return rnn_tile_dma_bytes([x.tensor for x in params], node.attrs['input_size'],
+                              node.attrs['hidden_size'], node.attrs.get('platform', 'venus'),
+                              gate_count, scratch)
+
 
 class EntryContext(object):
     def __init__(self, entry, life_begin=0, life_end=1000000000):
         self.entry = entry
         self.life_begin = life_begin
         self.life_end = life_end
-        self.mem_id = -1
+        self.offset = 0       # Absolute offset inside the runtime memory pool.
         self.share_id = -1
         self.nbytes = 0
+        self.is_runtime = False  # True when assigned by the MiniMalloc solver.
 
 class NodeContext(object):
     def __init__(self, node):
@@ -52,109 +119,51 @@ class MemoryPlaner(object):
         self.update_share_id()
         self.get_life_period()
         self.plan_memory()
-        self.update_share_mem_id()
+        self.update_share_offset()
 
     def get_workspace(self, graph):
-        max_workspace = {}
-        # new_workspace = {}
-        life_begin = len(graph.nodes.values())
-        life_end = 0
         for node in graph.nodes.values():
             workspace = node.op.get_workspace()
             if workspace == None or len(workspace) == 0:
                 continue
-            if life_begin > node.index:
-                life_begin = node.index
-            if life_end < node.index:
-                life_end = node.index
-
             tensor = workspace[0]
-            if tensor.mem_type not in max_workspace:
-                max_workspace[tensor.mem_type] = tensor.nbytes
-            else:
-                if max_workspace[tensor.mem_type] < tensor.nbytes:
-                    max_workspace[tensor.mem_type] = tensor.nbytes
-
-            # if node.dev_type == DevType.HIFI:
-            #     flag = 0
-            #     for input in node.inputs:
-            #         if input.tensor.mem_type == MemType.PSRAM:
-            #             continue
-            #         else:
-            #             flag = 1
-            #             break
-            #     if flag:
-            #         new_workspace[MemType.SHARE_MEM] = max_workspace[node.dev_type]
-            #     else:
-            #         new_workspace[MemType.PSRAM] = max_workspace[node.dev_type]
-            # else:
-            # new_workspace[MemType.SHARE_MEM] = max_workspace
-
-        for k, v in max_workspace.items():
-            entry = GraphEntry(WORKSPACE_NAME, Tensor.from_shape([v], np.int8, k))
-            entry.tensor.mem_type = k
+            entry = GraphEntry(
+                f"{WORKSPACE_NAME}_{node.name}", tensor
+            )
+            entry.tensor.mem_type = tensor.mem_type
             entry.index = len(self.entry_ctx_list)
             ctx = EntryContext(entry)
-            ctx.life_begin = life_begin
-            ctx.life_end = life_end
+            ctx.life_begin = node.index
+            ctx.life_end = node.index
             self.entry_ctx_list.append(ctx)
 
     def get_dma_buffer(self, graph):
-        max_dma_buffer1 = {}
-        max_dma_buffer2 = {}
-        index = 0
+        # One shared-memory buffer per DMA entry (i.e., per weight node).  The
+        # buffer for entry i is written starting at the previous weight node's
+        # forward (the first one is started in tForward before the node loop)
+        # and read until node i finishes, so it is alive on
+        # [prev_weight_idx, node.index] (the first one on [0, first weight
+        # node]).  Adjacent entries overlap on their shared node, which forces
+        # the solver to keep double buffering; entries two apart may share
+        # addresses, and gaps can be reused by other tensors.
+        prev_weight_idx = None
         for node in graph.nodes.values():
-            dma_size = 0
-            if node.op_type in {"Conv1dInt", "Conv2dInt", "ConvTranspose2dInt", "LinearInt", "LSTMInt", "GRUInt", "LayerNormInt"}:
-            # if node.op_type in {"Conv1dInt", "Conv2dInt", "ConvTranspose2dInt", "LinearInt", "LayerNormInt"} \
-            #     and node.dev_type == DevType.LUNA:
-                for x in node.inputs:
-                    if x.tensor.mem_type != MemType.SHARE_MEM and x.is_constant():
-                        dma_size += ALIGN16(len(x.tensor.data.tobytes()))
-                if dma_size != 0:
-                    # max workspace
-                    if index % 2 == 0:
-                        if MemType.SHARE_MEM not in max_dma_buffer1:
-                            max_dma_buffer1[MemType.SHARE_MEM] = dma_size
-                        elif max_dma_buffer1[MemType.SHARE_MEM] < dma_size:
-                            max_dma_buffer1[MemType.SHARE_MEM] = dma_size
-                    else:
-                        if MemType.SHARE_MEM not in max_dma_buffer2:
-                            max_dma_buffer2[MemType.SHARE_MEM] = dma_size
-                        elif max_dma_buffer2[MemType.SHARE_MEM] < dma_size:
-                            max_dma_buffer2[MemType.SHARE_MEM] = dma_size
-                    index += 1
-            # elif node.op_type == "LSTMInt":
-            #     for x in node.inputs:
-            #         if x.tensor.mem_type != MemType.SHARE_MEM and x.is_constant():
-            #             dma_size = x.tensor.nbytes
-
-            #             if index % 2 == 0:
-            #                 if MemType.SHARE_MEM not in max_dma_buffer1:
-            #                     max_dma_buffer1[MemType.SHARE_MEM] = dma_size
-            #                 elif max_dma_buffer1[MemType.SHARE_MEM] < dma_size:
-            #                     max_dma_buffer1[MemType.SHARE_MEM] = dma_size
-            #             else:
-            #                 if MemType.SHARE_MEM not in max_dma_buffer2:
-            #                     max_dma_buffer2[MemType.SHARE_MEM] = dma_size
-            #                 elif max_dma_buffer2[MemType.SHARE_MEM] < dma_size:
-            #                     max_dma_buffer2[MemType.SHARE_MEM] = dma_size
-
-            #             index += 1
-
-        for k, v in max_dma_buffer1.items():
-            entry = GraphEntry(DMA_BUFFER1_NAME, Tensor.from_shape([v], np.int8, k))
-            entry.tensor.mem_type = k
+            if node.op_type not in DMA_OP_TYPES:
+                continue
+            dma_size = rnn_prefetch_size(node)
+            if dma_size == 0:
+                continue
+            entry = GraphEntry(
+                f"{DMA_BUFFER_PREFIX}{node.name}",
+                Tensor.from_shape([dma_size], np.int8, MemType.SHARE_MEM)
+            )
+            entry.tensor.mem_type = MemType.SHARE_MEM
             entry.index = len(self.entry_ctx_list)
             ctx = EntryContext(entry)
+            ctx.life_begin = 0 if prev_weight_idx is None else prev_weight_idx
+            ctx.life_end = node.index
             self.entry_ctx_list.append(ctx)
-
-        for k, v in max_dma_buffer2.items():
-            entry = GraphEntry(DMA_BUFFER2_NAME, Tensor.from_shape([v], np.int8, k))
-            entry.tensor.mem_type = k
-            entry.index = len(self.entry_ctx_list)
-            ctx = EntryContext(entry)
-            self.entry_ctx_list.append(ctx)
+            prev_weight_idx = node.index
 
     def update_share_id(self):
         for s in self.entry_ctx_list:
@@ -179,11 +188,10 @@ class MemoryPlaner(object):
             elif s.entry.is_graph_output():
                 s.life_begin = s.entry.src_node.index
                 s.life_end = len(self.node_ctx_list) - 1
-            elif s.entry.name == WORKSPACE_NAME:
+            elif s.entry.name.startswith(WORKSPACE_NAME):
                 pass
-            elif s.entry.name == DMA_BUFFER1_NAME or s.entry.name == DMA_BUFFER2_NAME:
-                s.life_begin = 0
-                s.life_end  = len(self.node_ctx_list) - 1
+            elif s.entry.name.startswith(DMA_BUFFER_PREFIX):
+                pass
             else:
                 s.life_begin = s.entry.src_node.index
                 if len(s.entry.dst_nodes) == 0:  # unused tensor
@@ -222,214 +230,97 @@ class MemoryPlaner(object):
                 if _t not in self.node_ctx_list[j].alive_tensors:
                     self.node_ctx_list[j].alive_tensors.append(_t)
 
-    def update_share_mem_id(self):
+    def update_share_offset(self):
         for i, tensor in enumerate(self.entry_ctx_list):
             share_id = tensor.share_id
             if share_id != i:
-                tensor.mem_id = self.entry_ctx_list[share_id].mem_id
+                tensor.offset = self.entry_ctx_list[share_id].offset
+                tensor.is_runtime = self.entry_ctx_list[share_id].is_runtime
 
     def plan_memory(self):
         raise NotImplementedError
 
-class MemoryGreedyBySize(MemoryPlaner):
+class MemoryMinimalloc(MemoryPlaner):
+    """Memory planner that delegates buffer placement to the MiniMalloc solver.
+
+    One solver run is performed per memory type.  Each entry whose share group
+    root is itself (i.e., non-inplace tensors) becomes one solver buffer; the
+    resulting absolute offsets are stored on EntryContext.offset, and inplace
+    children inherit the offset of their share group root afterwards.
+    """
+
     def plan_memory(self):
+        from ..minimalloc import Buffer as MmBuffer
+        from ..minimalloc import Interval, Problem, Solver, SolverParams
+
         self.mem_sizes = {}
         node_list = self.node_ctx_list
         memory_list = []
         for entry in self.entry_ctx_list:
+            if entry.entry.tensor.mem_type is None:
+                continue
             if entry.entry.tensor.mem_type not in memory_list:
                 memory_list.append(entry.entry.tensor.mem_type)
 
-        for i in range(len(memory_list)):
-            tensor_list = []
-            for entry in self.entry_ctx_list:
-                if entry.entry.tensor.mem_type == memory_list[i]:
-                    tensor_list.append(entry)
-            tensor_list_by_size = sorted(
-                tensor_list, key=lambda x: x.nbytes, reverse=True
-            )
+        for mem_type in memory_list:
+            # One buffer per inplace-share group root.  Entries whose lifetime
+            # exceeds the node list are parameters (constants), which are
+            # handled by the parameter packer instead.
+            group_roots = [
+                entry for entry in self.entry_ctx_list
+                if entry.entry.tensor.mem_type == mem_type
+                and entry.share_id == entry.entry.index
+                and entry.life_end <= len(node_list)
+            ]
+            if not group_roots:
+                continue
 
-            mem_sizes = []
-            mem_list = dict()
-            for _, _t in enumerate(tensor_list_by_size):
-                if _t.life_end > len(node_list):
-                    continue
-                best_fit = 1000000000
-                for k, life in mem_list.items():
-                    if (
-                        _t.nbytes <= mem_sizes[k]
-                        and mem_sizes[k] - _t.nbytes < best_fit
-                    ):
-                        fit_flag = False
-                        for j in range(len(life)):
-                            if _t.life_begin > life[j][1] or _t.life_end < life[j][0]:
-                                fit_flag = True
-                                continue
-                            else:
-                                fit_flag = False
-                                break
-                        if fit_flag == True:
-                            best_fit = mem_sizes[k] - _t.nbytes
-                            _t.mem_id = k
+            buffers = []
+            for ctx in group_roots:
+                alignment = (
+                    16 if _is_align16_buffer(ctx.entry.name) else 4
+                )
+                buffers.append(MmBuffer(
+                    id=ctx.entry.name,
+                    # tpacker uses inclusive [life_begin, life_end] while
+                    # MiniMalloc expects a half-open [lower, upper) interval.
+                    lifespan=Interval(ctx.life_begin, ctx.life_end + 1),
+                    size=ctx.nbytes,
+                    alignment=alignment,
+                ))
 
-                if best_fit == 1000000000:
-                    _t.mem_id = len(mem_sizes)
-                    mem_sizes.append(_t.nbytes)
-                    mem_list[_t.mem_id] = [(_t.life_begin, _t.life_end)]
-                else:
-                    mem_list[_t.mem_id].append((_t.life_begin, _t.life_end))
-            if len(mem_sizes) != 0:
-                # print("greedy by size on {}:{},{},{}".format(memory_list[i].name, len(mem_sizes),mem_sizes,sum(mem_sizes)))
-                self.mem_sizes[memory_list[i].value] = mem_sizes
+            # The capacity only needs to be a provably feasible packing (stack
+            # every buffer on top of each other).  The solver minimizes the
+            # height via binary search over the capacity.
+            total_size = sum(buffer.size for buffer in buffers)
+            problem = Problem(buffers=buffers, capacity=total_size)
+            solver_params = SolverParams()
+            solver_params.minimize_capacity = True
+            solver_params.timeout = 5.0
+            solver = Solver(solver_params)
+            solution = solver.solve(problem)
+            if solution is None:
+                raise MemoryError(
+                    f"MiniMalloc could not find an allocation for "
+                    f"{mem_type.name} ({len(buffers)} buffers)"
+                )
 
-class MemoryGreedyByBreadth(MemoryPlaner):
-    def plan_memory(self):
-        node_list = self.node_ctx_list
-        self.mem_sizes = {}
-
-        memory_list = []
-        for entry in self.entry_ctx_list:
-            if entry.entry.tensor.mem_type not in memory_list:
-                memory_list.append(entry.entry.tensor.mem_type)
-
-        for i in range(len(memory_list)):
-            for j, node in enumerate(node_list):
-                node.total_size = 0
-                for _, tensor in enumerate(node.alive_tensors):
-                    if tensor.entry.tensor.mem_type == memory_list[i]:
-                        node.total_size += tensor.nbytes
-
-            node_list_by_breadth = sorted(
-                node_list, key=lambda x: x.total_size, reverse=True
-            )
-
-            tensor_list_by_breadth = []
-            new_alive_tensor_list = []
-            for _, node in enumerate(node_list_by_breadth):
-                if node.total_size != 0:
-                    for _t in node.alive_tensors:
-                        if _t.entry.tensor.mem_type == memory_list[i]:
-                            new_alive_tensor_list.append(_t)
-                    alive_tensor_list = sorted(
-                        new_alive_tensor_list, key=lambda x: x.nbytes, reverse=True
-                    )
-
-                    for _t in alive_tensor_list:
-                        if _t not in tensor_list_by_breadth:
-                            tensor_list_by_breadth.append(_t)
-
-            mem_sizes = []
-            mem_list = dict()
-            for _, _t in enumerate(tensor_list_by_breadth):
-                if _t.life_end > len(node_list):
-                    continue
-                best_fit = 1000000000
-                for k, life in mem_list.items():
-                    if (
-                        _t.nbytes <= mem_sizes[k]
-                        and mem_sizes[k] - _t.nbytes < best_fit
-                    ):
-                        fit_flag = False
-                        for j in range(len(life)):
-                            if _t.life_begin > life[j][1] or _t.life_end < life[j][0]:
-                                fit_flag = True
-                                continue
-                            else:
-                                fit_flag = False
-                                break
-                        if fit_flag == True:
-                            best_fit = mem_sizes[k] - _t.nbytes
-                            _t.mem_id = k
-
-                if best_fit == 1000000000:
-                    _t.mem_id = len(mem_sizes)
-                    mem_sizes.append(_t.nbytes)
-                    mem_list[_t.mem_id] = [(_t.life_begin, _t.life_end)]
-                else:
-                    mem_list[_t.mem_id].append((_t.life_begin, _t.life_end))
-            if len(mem_sizes) != 0:
-                # print("greedy by breadth on {}:{},{},{}".format(memory_list[i].name, len(mem_sizes),mem_sizes,sum(mem_sizes)))
-                self.mem_sizes[memory_list[i].value] = mem_sizes
-
-class MemoryGreedyByOrder(MemoryPlaner):
-    def plan_memory(self):
-        node_list = self.node_ctx_list
-        self.mem_sizes = {}
-        memory_list = []
-        for entry in self.entry_ctx_list:
-            if entry.entry.tensor.mem_type not in memory_list:
-                memory_list.append(entry.entry.tensor.mem_type)
-
-        for d in range(len(memory_list)):
-            mem_sizes = []
-            idle_mem = []
-            prev_alive = list()
-
-            for i in range(len(node_list)):
-                cur_alive = list()
-                for j in range(len(node_list[i].alive_tensors)):
-                    if (
-                        node_list[i].alive_tensors[j].entry.tensor.mem_type
-                        == memory_list[d]
-                    ):
-                        cur_alive.append(node_list[i].alive_tensors[j])
-                new_idle = sub_list(prev_alive, cur_alive)
-                for tensor in new_idle:
-                    m_id = tensor.mem_id
-                    m_sz = mem_sizes[m_id]
-                    idle_mem.append((m_sz, m_id))
-                idle_mem = sorted(idle_mem)
-
-                new_use = sub_list(cur_alive, prev_alive)
-                for tensor in new_use:
-                    m_sz = tensor.nbytes
-                    for x in range(len(idle_mem)):
-                        if idle_mem[x][0] >= m_sz:
-                            m_id = idle_mem[x][1]
-                            mem_sizes[m_id] = max(m_sz, mem_sizes[m_id])  # realloc
-                            tensor.mem_id = m_id
-                            idle_mem.pop(x)
-                            break
-                    else:
-                        # malloc when no idle memory
-                        tensor.mem_id = len(mem_sizes)
-                        mem_sizes.append(m_sz)
-
-                prev_alive = cur_alive
-
-            if len(mem_sizes) != 0:
-                # print("greedy by order on {}:{},{},{}".format(memory_list[d].name, len(mem_sizes),mem_sizes,sum(mem_sizes)))
-                self.mem_sizes[memory_list[d].value] = mem_sizes
+            for ctx, offset in zip(group_roots, solution.offsets):
+                ctx.offset = int(offset)
+                ctx.is_runtime = True
+            self.mem_sizes[mem_type.value] = [int(solution.height)]
 
 def memory_plan(graph: Graph, dma_prefetch_on: bool) -> Dict[int, List[int]]:
-    plan_list = [
-        MemoryGreedyBySize(graph, dma_prefetch_on),
-        MemoryGreedyByBreadth(graph, dma_prefetch_on),
-        MemoryGreedyByOrder(graph, dma_prefetch_on),
-    ]
-
-    memory_list = []
-    for k, v in plan_list[0].mem_sizes.items():
-        memory_list.append(k)
-
-    best_plan = {}
-    best_id = np.array(
-        [sum(x.mem_sizes[2]) for x in plan_list]
-    ).argmin()
-
-    for i in range(len(memory_list)):
-        best_plan = plan_list[int(best_id)]
-        best_plan.mem_sizes[memory_list[i]] = list(map(int, best_plan.mem_sizes[memory_list[i]]))
-        # print(
-        #     "  memory allocate on {}:{},total:{}".format(
-        #         MemType(memory_list[i]).name,
-        #         best_plan.mem_sizes[memory_list[i]],
-        #         sum(best_plan.mem_sizes[memory_list[i]]),
-        #     )
-        # )
-    return best_plan
+    plan = MemoryMinimalloc(graph, dma_prefetch_on)
+    for memory_type, sizes in plan.mem_sizes.items():
+        if memory_type not in (MemType.SHARE_MEM.value,
+                               MemType.PSRAM.value,
+                               MemType.FLASH.value):
+            raise ValueError(f"Unsupported memory type in plan: {memory_type}")
+        plan.mem_sizes[memory_type] = list(map(int, sizes))
+    return plan
 
 def get_memory_size(memory_plan: Dict[int, List[int]], memory_type: MemType) -> int:
     return sum(memory_plan.mem_sizes[memory_type.value])
 
-__all__ = ["WORKSPACE_NAME", "DMA_BUFFER1_NAME", "DMA_BUFFER2_NAME", "memory_plan", "get_memory_size",]
+__all__ = ["WORKSPACE_NAME", "DMA_BUFFER_PREFIX", "DMA_OP_TYPES", "dma_weight_size", "memory_plan", "get_memory_size",]

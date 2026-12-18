@@ -1,0 +1,23 @@
+config RES_HSD_HEAD_SHOULDER_ADDR
+	hex
+	default 0x300000
+
+config RES_HSD_HEAD_SHOULDER_LENGTH
+	int
+	default 1466832
+
+config RES_HSD_GESTURE_RECOGNITION_ADDR
+	hex
+	default 0x480000
+
+config RES_HSD_GESTURE_RECOGNITION_LENGTH
+	int
+	default 1272048
+
+config RES_HSD_HEAD_TRACK_ADDR
+	hex
+	default 0x600000
+
+config RES_HSD_HEAD_TRACK_LENGTH
+	int
+	default 442432

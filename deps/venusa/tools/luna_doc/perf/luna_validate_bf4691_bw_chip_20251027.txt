@@ -1,0 +1,310 @@
+DBG:Hello world
+DBG:loop = 0
+
+DBG:********************************luna_gpdma_ch0_psram2share***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:90 MB/100MClk || 270 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:88 MB/100MClk || 264 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:85 MB/100MClk || 255 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:80 MB/100MClk || 240 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:71 MB/100MClk || 213 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:57 MB/100MClk || 171 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:41 MB/100MClk || 123 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:26 MB/100MClk || 78 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:7 MB/100MClk || 21 MB/300MClk 
+
+DBG:********************************luna_gpdma_ch0_share2psram***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:93 MB/100MClk || 279 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:93 MB/100MClk || 279 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:93 MB/100MClk || 279 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:92 MB/100MClk || 276 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:88 MB/100MClk || 264 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:83 MB/100MClk || 249 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:75 MB/100MClk || 225 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:63 MB/100MClk || 189 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:46 MB/100MClk || 138 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:27 MB/100MClk || 81 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:6 MB/100MClk || 18 MB/300MClk 
+
+DBG:********************************luna_gpdma_ch0_flash2share***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:12 MB/100MClk || 36 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:11 MB/100MClk || 33 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:10 MB/100MClk || 30 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:7 MB/100MClk || 21 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:5 MB/100MClk || 15 MB/300MClk 
+
+DBG:********************************luna_gpdma_ch5_psram2share***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:90 MB/100MClk || 270 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:88 MB/100MClk || 264 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:86 MB/100MClk || 258 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:80 MB/100MClk || 240 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:71 MB/100MClk || 213 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:58 MB/100MClk || 174 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:42 MB/100MClk || 126 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:27 MB/100MClk || 81 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:7 MB/100MClk || 21 MB/300MClk 
+
+DBG:********************************luna_gpdma_ch5_share2psram***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:93 MB/100MClk || 279 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:93 MB/100MClk || 279 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:93 MB/100MClk || 279 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:92 MB/100MClk || 276 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:88 MB/100MClk || 264 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:84 MB/100MClk || 252 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:76 MB/100MClk || 228 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:64 MB/100MClk || 192 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:48 MB/100MClk || 144 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:28 MB/100MClk || 84 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:7 MB/100MClk || 21 MB/300MClk 
+
+DBG:********************************luna_gpdma_ch5_flash2share***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:12 MB/100MClk || 36 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:11 MB/100MClk || 33 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:10 MB/100MClk || 30 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:7 MB/100MClk || 21 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:5 MB/100MClk || 15 MB/300MClk 
+
+DBG:********************************luna_memcpy_psram2sharemem***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:91 MB/100MClk || 273 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:90 MB/100MClk || 270 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:88 MB/100MClk || 264 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:85 MB/100MClk || 255 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:80 MB/100MClk || 240 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:71 MB/100MClk || 213 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:57 MB/100MClk || 171 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:40 MB/100MClk || 120 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:26 MB/100MClk || 78 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:********************************luna_memcpy_flash2sharemem***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:14 MB/100MClk || 42 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:13 MB/100MClk || 39 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:12 MB/100MClk || 36 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:11 MB/100MClk || 33 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:9 MB/100MClk || 27 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:7 MB/100MClk || 21 MB/300MClk 
+
+DBG:********************************cpu_memcpy_psram2share***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:31 MB/100MClk || 93 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:31 MB/100MClk || 93 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:31 MB/100MClk || 93 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:31 MB/100MClk || 93 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:156 MB/100MClk || 468 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:156 MB/100MClk || 468 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:154 MB/100MClk || 462 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:150 MB/100MClk || 450 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:147 MB/100MClk || 441 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:142 MB/100MClk || 426 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:134 MB/100MClk || 402 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:105 MB/100MClk || 315 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:75 MB/100MClk || 225 MB/300MClk 
+
+DBG:********************************cpu_memcpy_share2psram***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:24 MB/100MClk || 72 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:24 MB/100MClk || 72 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:24 MB/100MClk || 72 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:24 MB/100MClk || 72 MB/300MClk 
+
+DBG:flag:2, single_test_size:16384 Byte, speed:156 MB/100MClk || 468 MB/300MClk 
+
+DBG:flag:1, single_test_size:8192 Byte, speed:156 MB/100MClk || 468 MB/300MClk 
+
+DBG:flag:1, single_test_size:4096 Byte, speed:154 MB/100MClk || 462 MB/300MClk 
+
+DBG:flag:-1, single_test_size:2048 Byte, speed:150 MB/100MClk || 450 MB/300MClk 
+
+DBG:flag:-1, single_test_size:1024 Byte, speed:147 MB/100MClk || 441 MB/300MClk 
+
+DBG:flag:-1, single_test_size:512 Byte, speed:142 MB/100MClk || 426 MB/300MClk 
+
+DBG:flag:1, single_test_size:256 Byte, speed:134 MB/100MClk || 402 MB/300MClk 
+
+DBG:flag:1, single_test_size:128 Byte, speed:106 MB/100MClk || 318 MB/300MClk 
+
+DBG:flag:1, single_test_size:64 Byte, speed:75 MB/100MClk || 225 MB/300MClk 
+
+DBG:********************************cpu_memcpy_flash2share***********************************  
+
+DBG:flag:0, single_test_size:327680 Byte, speed:11 MB/100MClk || 33 MB/300MClk 
+
+DBG:flag:0, single_test_size:131072 Byte, speed:11 MB/100MClk || 33 MB/300MClk 
+
+DBG:flag:0, single_test_size:65536 Byte, speed:11 MB/100MClk || 33 MB/300MClk 
+
+DBG:flag:0, single_test_size:32768 Byte, speed:11 MB/100MClk || 33 MB/300MClk 
+
+DBG:flag:0, single_test_size:16384 Byte, speed:156 MB/100MClk || 468 MB/300MClk 
+
+DBG:flag:0, single_test_size:8192 Byte, speed:156 MB/100MClk || 468 MB/300MClk 
+
+DBG:flag:0, single_test_size:4096 Byte, speed:154 MB/100MClk || 462 MB/300MClk 
+
+DBG:flag:0, single_test_size:2048 Byte, speed:150 MB/100MClk || 450 MB/300MClk 
+
+DBG:flag:0, single_test_size:1024 Byte, speed:147 MB/100MClk || 441 MB/300MClk 
+
+DBG:flag:0, single_test_size:512 Byte, speed:142 MB/100MClk || 426 MB/300MClk 
+
+DBG:flag:0, single_test_size:256 Byte, speed:134 MB/100MClk || 402 MB/300MClk 
+
+DBG:flag:0, single_test_size:128 Byte, speed:105 MB/100MClk || 315 MB/300MClk 
+
+DBG:flag:0, single_test_size:64 Byte, speed:75 MB/100MClk || 225 MB/300MClk 

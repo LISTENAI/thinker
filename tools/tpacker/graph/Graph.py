@@ -155,6 +155,7 @@ class Graph(object):
                 self.entries[x].tensor.dtype = output_tensor.dtype
                 self.entries[x].tensor.bits = output_tensor.bits
                 self.entries[x].tensor.layout = output_tensor.layout
+                self.entries[x].tensor.symbolic_shape = output_tensor.symbolic_shape
         self._dynamic_data_tensor()
         self.update()
 
@@ -168,12 +169,14 @@ class Graph(object):
             tensor = e.tensor
             if not tensor.has_data():
                 shape = list(tensor.shape)
+                symbolic_shape = tuple(shape) if any(is_sympy(x) for x in shape) else None
                 for i, x in enumerate(shape):
                     if is_sympy(x):
                         if x not in self.dynamic_shape:
                             self.dynamic_shape[x] = []
                         self.dynamic_shape[x].append((e.name, i))
                         shape[i] = int(x.subs(dynamic_args_max))
+                tensor.symbolic_shape = symbolic_shape
                 if tensor.dtype == np.dtype('O'):
                     tensor.dtype = np.dtype('i8')
                 tensor.shape = shape

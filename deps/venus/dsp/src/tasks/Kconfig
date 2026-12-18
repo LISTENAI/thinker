@@ -1,0 +1,15 @@
+menu "audio play and record"
+
+    config AUDIO_PLAY_RECORD
+        bool "audio play and record"
+        default y
+
+    config ONLY_RECORD
+        bool "audio only record"
+        default n
+
+    config URPC_EP_RECORD
+        int "URPC_EP_X channel"
+        default 6
+    
+endmenu

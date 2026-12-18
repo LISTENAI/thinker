@@ -1,0 +1,57 @@
+#
+# Copyright (c) 2023 listenai Intelligent Technology (anhui) Co., Ltd.
+#
+# SPDX-License-Identifier: Apache-2.0
+#
+
+menu "CSK Device Drivers"
+
+rsource "serial/Kconfig"
+
+rsource "entropy/Kconfig"
+
+rsource "gpio/Kconfig"
+
+rsource "spi/Kconfig"
+
+rsource "i2c/Kconfig"
+
+rsource "pwm/Kconfig"
+
+rsource "adc/Kconfig"
+
+rsource "watchdog/Kconfig"
+
+rsource "flash/Kconfig"
+
+rsource "counter/Kconfig"
+
+rsource "dma/Kconfig"
+
+rsource "usb/Kconfig"
+
+rsource "crypto/Kconfig"
+
+rsource "wifi/Kconfig"
+
+rsource "hwinfo/Kconfig"
+
+rsource "kscan/Kconfig"
+
+rsource "video/Kconfig"
+
+rsource "misc/Kconfig"
+
+rsource "disk/Kconfig"
+
+rsource "pinctrl/Kconfig"
+
+rsource "infrared/Kconfig"
+
+rsource "display/Kconfig"
+
+rsource "rtc/Kconfig"
+
+rsource "bluetooth/Kconfig"
+
+endmenu

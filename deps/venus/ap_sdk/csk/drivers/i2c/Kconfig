@@ -1,0 +1,5 @@
+if I2C
+
+rsource "Kconfig.csk6"
+
+endif # I2C

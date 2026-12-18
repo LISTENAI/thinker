@@ -2,15 +2,31 @@
 
 本文档按版本倒序记录 Thinker 的主要功能更新、工具链变化与文档调整。
 
-## Unreleased · 2026-08-20
+## 当前开发版本 · v3.1.1 · 2026-12-18
 
+- 版本升级至 `3.1.1`，同步 C API 头文件与 Python 包版本；资源头 `reserved` 字段低 7 位继续表示平台标记，新增 `THINKER_RESOURCE_FLAG_RNN_TILE_DMA` 特性位，用于标记打包了 RNN 分块流式 DMA 的资源。
+- 新增 `tchipcheck` / `tchipchecker` 芯片 CRC 一致性校验工具：从 `model.bin` 解析输入名称、顺序、dtype 与 shape 并自动识别目标平台，串联固件构建、Flash 镜像打包、烧录采集日志与主机仿真推理，按顺序对比两侧 `crc32_calc` 以定位首个不一致张量；新增 `docs/thinker_chipcheck.md`。
+- 新增 RNN 权重分块流式加载：`tpacker` 按平台 tile 预算推导 ping/pong 暂存区用量（`graph_analysis/ops/utils/rnn_workspace.py`），执行器新增 `core/ops/rnn_stream.h` 复用私有 DMA 通道分块搬运 GRU / LSTM 权重，单步 RNN 复用整图 DMA 缓冲，多步 RNN 在本算子内复用 ping/pong 空间。
+- 重构 `tpacker` 内存规划：引入 MiniMalloc 分配器（`tpacker/minimalloc`）、运行时内存峰值横截面分析（`memory_cross_section.py`）和 PSRAM 溢出候选的算子放置约束（`placement_constraints.py`）；DMA 缓冲改为按节点命名（`dma_buffer_<node>`），workspace 与 DMA 缓冲强制 16 字节对齐，并补充按节点计算一次性 DMA 传输量。
+- 新增跨层 H 维切分搜索：增加 `height_region_split.py`、`cross_layer_search.py`、`cross_layer_metrics.py`，支持在 Conv2d / Relu / Clip 链上按实际 tile 与 halo 占用判断合法性并生成 H 局部区域，再结合内存收益自动搜索切分阈值与 DMA prefetch 策略。
+- 重命名并扩展 `tpacker` 内存参数：`threshold1~4` 改为 `conv_weight_threshold`、`conv_activate_threshold`、`matmul_threshold`、`shared_memory_threshold`，新增 `--auto_tune_thresholds`、`--cross_layer_*` 系列参数和 `--export_config` 配置导出，设备配置补充卷积 / 矩阵乘 tile 预算。
+- 简化执行器构建：删除 MOSS 相关构建分支与顶层 `executor/Makefile`，统一由 `executor/CMakeLists.txt` 依据 `THINKER_USE_VENUS` / `THINKER_USE_ARCS` / `THINKER_USE_VENUSA` 选择平台头文件与库目录，支持 `ARCS_LUNA_VALIDATE_ROOT` 和 `THINKER_LIBRARY_OUTPUT_DIR`；平台宏由数值比较改为条件编译，动态库统一使用 version script 导出符号。
+- 更新 `scripts/x86_linux.sh` / `x86_win.bat`：默认 `Release` 构建与 Venus 平台，支持通过 `KEY=VALUE` 命令行覆盖 `THINKER_TARGET_PLATFORM`、参数 / 运行时检查开关、`BUILD_DIR`、`BUILD_TYPE`、`BUILD_JOBS`，并移除 MOSS 模型相关参数；`demo/test_thinker` 增加 `thinker_crc.h` CRC 输出、文件读写错误处理及 README。
+- 优化执行器算子：完善 Arcs、Venus、VenusA 的 `GRUInt`、`LstmInt`、`MultiHeadAttentionInt`、`LinearInt`、`BmmInt`、`Conv2dInt`、`MaxPool`、`Relu`、`Reshape`、`Split`、`Tile`、`Expand` 实现，并在公共工具层补充 DMA 传输忙碌状态跟踪（`thinker_dma_cpy_async` / `thinker_dma_wait`），避免空传输时 `dma_wait_complete` 挂起。
+- 强化 `tvalidator`：整数输出改为严格逐位一致比较（不再容忍 1 LSB 误差），为旧版 Linger 显式处理 ONNX 非对称 `Conv` padding，并将仿真库输出目录固定为 `executor/bin`。
+- 扩展 `tprofile` 板端实测：命令行入口统一为 `tprofile_cli`，支持只做板端实测、逐算子耗时实测以及实测与离线估算对比，并从芯片日志读取 `tForward` 实测耗时。
+- 更新 Venus、Arcs、VenusA 芯片侧与 Linux64 仿真静态库、Luna / NNBLAS 运行库及芯片校验依赖；同步更新自动化测试、编译、打包（IR 编译 API）、环境、性能、profile 与 validator 文档。
+
+## v3.1.0 · 2026-08-20
+
+- 上游基线：本节内容对应 GitHub [`LISTENAI/thinker`](https://github.com/LISTENAI/thinker) 3.1.0 版本，作为 v3.1.1 的比较基准。
 - 新增 MOSS 模型适配能力：增加 MOSS 运行时头文件、C API 适配层、资源打包工具和按模型生成 host 代码的构建配置，支持将 MOSS 模型编译进 Thinker x86 仿真库。
 - 统一三平台构建入口：CMake、Linux / Windows 构建脚本和编译文档支持通过 `THINKER_TARGET_PLATFORM` 切换 Venus、Arcs、VenusA，并增加 `THINKER_PARAM_CHECK` 与 `THINKER_RUNTIME_CHECK` 独立检查开关。
 - 重构执行器参数与运行时校验：将检查逻辑改为传统条件编译方式，支持按文件合并参数检查主体；完善指针、shape、dtype、workspace、内存位置和运行时资源校验，并修复检查关闭时的条件编译、控制流和默认分支问题。
 - 优化 Venus、Arcs、VenusA 算子实现：更新 `ArgMax`、`AvgPool2dInt`、`BatchNorm1dInt`、`BatchNorm2dInt`、`BmmInt`、`Concat`、`Conv1dInt`、`Conv2dInt`、`ConvTranspose2dInt`、`Dequant`、`Expand`、`Gelu`、`GLUInt`、`GRUInt`、`Gather`、`LayerNormInt`、`LinearInt`、`LstmInt`、`Pool`、`Requant`、`Slice`、`SoftmaxInt`、`Split`、`Swish`、`Tile`、`TopN`、`Transpose` 及 IQ 系列算子，补充多平台数据类型、量化、workspace、PSRAM 和分块处理路径。
 - 优化 Venus 二维转置退化路径：当二维矩阵任一维度为 1 时直接使用 `luna_memcpy`，避免调用矩阵转置接口；同步修复 `luna_memcpy` 的源地址 `const` 类型声明和相关地址转换。
 - 完善参数检查基础设施：`CHECK_EQ`、`CHECK_GE` 等检查宏受 `THINKER_PARAM_CHECK` 控制并采用安全的 `do { ... } while (0)` 形式；修复 Venus `iqPad` padding 参数初始化及多个平台算子检查边界问题。
-- 更新 tpacker / tvalidator：扩展三平台算子图分析、量化参数和 workspace 推导，增加平台工具映射、MOSS 相关资源处理，并增强模型导出、验证和运行参数配置。
+- 更新 `tpacker` / `tvalidator`：扩展三平台算子图分析、量化参数和 workspace 推导，增加平台工具映射及 MOSS 资源处理，并增强模型导出、验证和运行参数配置。
 - 更新 Venus、Arcs、VenusA 芯片侧和 Linux 仿真依赖库，补充 MOSS、NNBLAS、Luna 运行库及相关平台驱动资源。
 - 更新编译、打包、量化算子支持和工具链文档，补充平台切换、检查开关、MOSS 模型编译及资源目录配置说明。
 
@@ -114,7 +130,6 @@
 - 修复 / 优化 `iqAdd`、`Transpose`、`LstmInt`、`LinearInt`、layout 转换、`tvalidator` 等模块。
 - 更新开发环境与验证器说明文档。
 - 调整 demo、测试和构建配置。
-- 更新 pip 包生成说明，调整 `tools/install.sh`、`tools/setup.py`。
 - 删除生成的 `tools/thinker.egg-info` 目录并更新 README。
 
 ## v3.0.3 · 2025-12-26

@@ -1,0 +1,75 @@
+%%%%%%%%%%%%%%%%%%%%%%
+%% parameter config %%
+%%%%%%%%%%%%%%%%%%%%%%
+i_addr = 0;
+o_addr = 2*96*1024;
+i_precision = 8;
+o_precision = 8;
+cfg_w0_offset = 0;
+W0 = 16;
+H0 = 4;
+W1 = 16;   %% > cfg_w + cfg_w1_offset
+H1 = H0;
+C  = 1;
+cfg_w1_offset = 0;
+cfg_w = 8; %% cfg_w + cfg_w0_offset < W0
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%% calculate NPU parameter %%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+i_addr = i_addr + cfg_w0_offset*i_precision/8;
+i_interval0= W0*i_precision/8;
+o_interval = W1*o_precision/8;
+iow_bw=256*o_precision/i_precision;
+o_addr = o_addr + cfg_w1_offset*o_precision/8;
+
+w_cnt = ceil(cfg_w*i_precision/256);
+h_cnt = H0;
+c_cnt = C;
+n_cnt = 1;
+%%%%%%%%%%%%%%%%%%%%%%% generate mva config file %%%%%%%%%%%%%%%%%%%%%%%%
+fid1= fopen('test.s','w');
+fprintf(fid1,'rst sel=reset,hub,regtab1,regtab2,regtab3\n');
+fprintf(fid1,'//-------------- connect -----------------\n');
+fprintf(fid1,'mnts sel=iord,ch0=m0p0\n');
+fprintf(fid1,'mnts sel=mas0,p0=iord0\n');
+fprintf(fid1,'mnts sel=iowr,din=m0l\n');
+fprintf(fid1,'//-------------- master config ---------------\n');
+%fprintf(fid1,'setr r8, #%d\n',i_addr);
+%fprintf(fid1,'setr r9, #%d\n',i_interval0);
+%fprintf(fid1,'setr  r10, #%d\n',i_interval1);
+%fprintf(fid1,'setrl r13, #%d\n',H0);
+%fprintf(fid1,'setrh r13, #%d\n',C);
+%fprintf(fid1,'setrl r14, #1\n');
+%fprintf(fid1,'setrl r12, #%d\n',ceil(cfg_w*i_precision/256));
+%fprintf(fid1,'ares mode=master1,io=0,idle=1,step=32\n');
+fprintf(fid1,'rst sel=reset,regtab1,regtab2,regtab3\n');
+fprintf(fid1,'setrl r8, #%d   //S+T\n',w_cnt);  %cnt-0
+fprintf(fid1,'setrh r8, #%d   //S+T\n',n_cnt);  %cnt-1
+fprintf(fid1,'setrl r9, #%d   //S+T\n',h_cnt);  %cnt-2
+%fprintf(fid1,'setrh r9, #%d   //R+W\n',0);     %cnt-3
+fprintf(fid1,'ares mode=master0,sel=select0,chs[0000],sel_row0,cmc[00000100],ces[00]\n');
+fprintf(fid1,'setrl r8, #%d   //S+T\n',c_cnt);  %cnt-4
+fprintf(fid1,'ares mode=master0,sel=select0,chs[0000],sel_row1,cmc[00000000],ces[00]\n');
+fprintf(fid1,'ares mode=master0,sel=select1,sel_hold,en_from_sour1,sel_en_line0,elf[0000],efcs[00000010]\n');
+fprintf(fid1,'setr r20,#%d   //P00-BASEADDR\n',i_addr);
+fprintf(fid1,'setrl r10,#32    //SADDR+TADDR\n');    %cnt0 addr interval    
+fprintf(fid1,'setr r11,#%d   //HADDR+CADDR\n',i_interval0);  %cnt2 addr interval
+fprintf(fid1,'setr r12,#%d   //HADDR+CADDR\n',(i_interval0 * H0));  %for cnt4 addr interval
+fprintf(fid1,'ares mode=master0,sel=select2,sel_port0,sel_low8,sel_master_over4,eac[0110],cas[00010101]\n');
+fprintf(fid1,'ares mode=master0,sel=select3,sel_data_sour4\n');
+fprintf(fid1,'//-------------- iowr config -----------------\n');
+fprintf(fid1,'rst sel=reset,regtab1,regtab2,regtab3\n');
+fprintf(fid1,'setr r20, #%d\n',o_addr);
+fprintf(fid1,'setr r18,#%d     //channel length low  16bit\n',cfg_w*o_precision/8 );
+fprintf(fid1,'setrl r19,#%d     //channel number\n',H1*C );
+fprintf(fid1,'setr  r21,#%d     //interval      \n',o_interval);
+fprintf(fid1,'iowr bw=%dbit,ch3=0,ch2=0,ch1=0,ch0=1\n',iow_bw);
+fprintf(fid1,'//--------------------------------------------\n');
+fprintf(fid1,'init start-master0,start-iowr\n');
+fprintf(fid1,'wait master0,iowr\n');
+fprintf(fid1,'wait interrupt\n');
+fclose(fid1);
+%%%%%%%%%%%%%%%%%%%%%%% generate mva config file %%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+

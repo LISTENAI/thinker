@@ -1,0 +1,71 @@
+/*
+ * Copyright (c) 2023 Anhui Listenai Co., Ltd.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/delete-node/ &storage_partition;
+/delete-node/ &psram_ap;
+/delete-node/ &psram_cp;
+/delete-node/ &psram_share;
+/delete-node/ &wifi_driver_storage;
+/delete-node/ &wifi_nvs_storage;
+
+/ {
+	chosen {
+		zephyr,code-partition = &ap_code_partition;
+		resource,cp = &cp_code_partition;
+		resource,thinker-model = &res_thinker_model_partition;
+		resource,input-data = &res_input_data_partition;
+	};
+};
+
+&flash0 {
+	reg = <0x18000000 DT_SIZE_M(16)>;
+	write-block-size = <4>;
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		ap_code_partition: partition@0 {
+			label = "ap_code";
+			reg = <0x00000000 DT_SIZE_M(2)>;
+		};
+
+		cp_code_partition: partition@200000 {
+			label = "cp_code";
+			reg = <0x00200000 DT_SIZE_M(1)>;
+		};
+
+		res_thinker_model_partition: partition@300000 {
+			label = "thinker_model";
+			reg = <0x00300000 462720>;
+		};
+
+		res_input_data_partition: partition@f00000 {
+			label = "input_data";
+			reg = <0x00F00000 16384>;
+		};
+	};
+};
+
+&psram0 {
+	compatible = "listenai,csk6-psram";
+	reg = <0x30000000 DT_SIZE_M(8)>;
+	#address-cells = <0x1>;
+	#size-cells = <0x1>;
+
+	psram_cp: psram_cp@30000000 {
+		compatible = "listenai,csk6-psram-partition";
+		reg = <0x30000000 0x600000>;
+		status = "okay";
+	};
+
+	psram_ap: psram_ap@30600000 {
+		compatible = "zephyr,memory-region",
+			     "listenai,csk6-psram-partition";
+		reg = <0x30600000 0x200000>;
+		status = "okay";
+		zephyr,memory-region = "PSRAMAP";
+	};
+};

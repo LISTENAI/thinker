@@ -1,0 +1,9 @@
+if OCR_RESOURCE_IN_NOR_FLASH
+	config OCR_RESOURCE_ADDR
+		hex "ocr resource address"
+		default 0x280000
+
+	config OCR_RESOURCE_LENGTH
+		int "ocr resource length"
+		default 4301808
+endif

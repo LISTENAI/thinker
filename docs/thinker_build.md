@@ -44,7 +44,7 @@ sh install.sh
 - 使用 `setup.py sdist` 重新生成源码分发包
 - 通过 `pip` 安装新生成的 `pythinker` 包
 
-安装完成后，`tpacker`、`tvalidator`、`tprofile` 等命令会注册到当前 Python 环境中。
+安装完成后，`tpacker`、`tvalidator`、`tprofile`、`tchipchecker` 等命令会注册到当前 Python 环境中。`tchipchecker` 的芯片校验用法参见 [`./thinker_chipcheck.md`](./thinker_chipcheck.md)。
 
 ## 4. 验证安装结果
 
@@ -68,6 +68,7 @@ python
 >>> import tpacker
 >>> import tvalidator
 >>> import tprofile
+>>> import tchipcheck
 ```
 
 如果没有报错，即可认为 Python 工具链安装成功。

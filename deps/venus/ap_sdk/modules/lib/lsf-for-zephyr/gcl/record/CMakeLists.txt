@@ -1,0 +1,2 @@
+zephyr_library_sources(gcl_record.c)
+zephyr_include_directories(include)

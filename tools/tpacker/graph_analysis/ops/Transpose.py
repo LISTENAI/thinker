@@ -164,11 +164,11 @@ class Transpose(Operator):
                 return _plain_ok(sh[0], sh[2])
             if X.dtype in (np.int8, np.int16, np.int32):
                 if len(shape) == 3:
-                    assert _axis_ok(shape, axes_tuple), "Transpose on venusA exceeds trans_axis input limit"
+                    assert axes_tuple == (0, 2, 1) or _axis_ok(shape, axes_tuple), "Transpose on venusA exceeds trans_axis input limit"
                 elif len(shape) == 4:
                     check_shape = tuple(shape[1:])
                     check_axis = tuple(a - 1 for a in axes_tuple[1:])
-                    assert _axis_ok(check_shape, check_axis), "Transpose on venusA exceeds trans_axis input limit"
+                    assert axes_tuple == (0, 1, 3, 2) or _axis_ok(check_shape, check_axis), "Transpose on venusA exceeds trans_axis input limit"
         new_shape = [shape[x] for x in axes]
         new_shape += shape[len(axes):]
 
@@ -192,6 +192,19 @@ class Transpose(Operator):
         platform = self.attrs.get("platform", "venus")
 
         workspace_size = 0
+        axes = tuple(self.attrs['perm'])
+        if platform == 'venusA':
+            # The C executor coalesces adjacent ordered axes before dispatch.
+            positions = {axis: i for i, axis in enumerate(axes)}
+            groups = [0]
+            for axis in range(1, len(axes)):
+                groups.append(groups[-1] + (positions[axis] != positions[axis - 1] + 1))
+            reduced = []
+            for axis in axes:
+                if not reduced or reduced[-1] != groups[axis]:
+                    reduced.append(groups[axis])
+            if tuple(reduced) in ((1, 0), (0, 2, 1)):
+                return [Tensor.from_shape([2 * 32 * 32 * X.dtype.itemsize], np.int8, MemType.SHARE_MEM)]
         if X.mem_type != MemType.SHARE_MEM:
             workspace_size += X.nbytes
         if Y.mem_type != MemType.SHARE_MEM:

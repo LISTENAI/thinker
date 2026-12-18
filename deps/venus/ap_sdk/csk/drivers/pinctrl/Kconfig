@@ -1,0 +1,5 @@
+if PINCTRL
+
+rsource "Kconfig.csk6"
+
+endif # PINCTRL

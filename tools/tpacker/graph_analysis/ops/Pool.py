@@ -148,6 +148,30 @@ class MaxPool(Operator, PoolLayout):
                     workspace_size += ALIGN4(input_size)
                 if self.outputs[0].mem_type != MemType.SHARE_MEM:
                     workspace_size += out_size
+
+            # The runtime picks the input split from the *actual* shape while this
+            # workspace is sized from the maximum shape the packer evaluates
+            # symbols at.  A smaller dynamic height can therefore stop splitting
+            # and stage the full input/output pair through the workspace instead
+            # of one split tile, so keep room for the largest still-unsplit
+            # height (mirrors the Conv2dInt/LinearInt dynamic handling).
+            symbolic_shape = (getattr(input_data, "symbolic_shape", None)
+                              or getattr(self.outputs[0], "symbolic_shape", None))
+            if symbolic_shape is not None and any(is_sympy(dim) for dim in symbolic_shape):
+                row_size = ALIGN8(kernel_c) * ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
+                if row_size > 0:
+                    pads = self.attrs["pads"]
+                    unsplit_h_in = min(h_in, 65536 // row_size)
+                    unsplit_h_ou = max(
+                        1, (unsplit_h_in + pads[0] + pads[2] - kernel_h) // stride_h + 1)
+                    ou_w = int(self.outputs[0].shape[3])
+                    unsplit_size = 0
+                    if input_data.mem_type != MemType.SHARE_MEM:
+                        unsplit_size += ALIGN4(kernel_c * unsplit_h_in * w_in)
+                    if self.outputs[0].mem_type != MemType.SHARE_MEM:
+                        unsplit_size += (kernel_c * unsplit_h_ou * ou_w
+                                         * self.outputs[0].dtype.itemsize)
+                    workspace_size = max(workspace_size, unsplit_size)
         else:
             if platform == "arcs":
                 assert self.outputs[0].mem_type == MemType.SHARE_MEM, \
@@ -307,37 +331,40 @@ class AvgPool2dInt(Operator, PoolLayout):
                 "AvgPool2dInt on venus requires SHARE_MEM input"
             assert self.outputs[0].mem_type == MemType.SHARE_MEM, \
                 "AvgPool2dInt on venus requires SHARE_MEM output"
-
-        if platform in ("venusA", "venusa"):
-            h_eff = h_in + (1 if pads[0] != 0 else 0)
-            align_c = ((c_in + 3) // 4) * 4
-            align_w = ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-            split_ch = c_in if align_c * align_w * h_eff <= 32768 else min(8, c_in)
-            assert ALIGN4(split_ch) * align_w * h_eff <= 32768, \
-                "AvgPool2dInt has no feasible VenusA channel split"
-        elif platform in ("arcs", "mars"):
-            align_w = ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
-            input_condition = ALIGN8(c_in) * h_in * align_w
-            if input_condition <= 16384:
-                split_ch = c_in
-            else:
-                split_num = (input_condition + 16383) // 16384
-                while True:
-                    raw_split = (c_in + split_num - 1) // split_num
-                    split_ch = 8 if raw_split < 8 else ALIGN8(raw_split)
-                    split_condition = split_ch * (kernel_h if raw_split < 8 else h_in) * align_w
-                    if split_condition <= 16384:
-                        break
-                    split_num += 1
-                    assert split_num <= c_in, "AvgPool2dInt has no valid ARCS channel split"
-        else:
-            align_w = ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
-            input_condition = ALIGN8(c_in) * h_in * align_w
-            split_ch = c_in if input_condition <= 65536 else min(8, c_in)
-            assert ALIGN8(split_ch) * h_in * align_w <= 65536, \
-                "AvgPool2dInt spatial size exceeds the Venus channel-split limit"
-
         is_global_pool = (kernel_h == h_in + pads[0] + pads[-2]) and (kernel_w == w_in + pads[1] + pads[-1])
+
+        if is_global_pool:
+            split_ch = c_in
+        else:
+            if platform in ("venusA", "venusa"):
+                    h_eff = h_in + (1 if pads[0] != 0 else 0)
+                    align_c = ((c_in + 3) // 4) * 4
+                    align_w = ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
+                    split_ch = c_in if align_c * align_w * h_eff <= 32768 else min(8, c_in)
+                    assert ALIGN4(split_ch) * align_w * h_eff <= 32768, \
+                        "AvgPool2dInt has no feasible VenusA channel split"
+            elif platform in ("arcs", "mars"):
+                align_w = ((w_in + 4 * stride_w - 1) // (4 * stride_w)) * (4 * stride_w)
+                input_condition = ALIGN8(c_in) * h_in * align_w
+                if input_condition <= 16384:
+                    split_ch = c_in
+                else:
+                    split_num = (input_condition + 16383) // 16384
+                    while True:
+                        raw_split = (c_in + split_num - 1) // split_num
+                        split_ch = 8 if raw_split < 8 else ALIGN8(raw_split)
+                        split_condition = split_ch * (kernel_h if raw_split < 8 else h_in) * align_w
+                        if split_condition <= 16384:
+                            break
+                        split_num += 1
+                        assert split_num <= c_in, "AvgPool2dInt has no valid ARCS channel split"
+            else:
+                align_w = ((w_in + 8 * stride_w - 1) // (8 * stride_w)) * (8 * stride_w)
+                input_condition = ALIGN8(c_in) * h_in * align_w
+                split_ch = c_in if input_condition <= 65536 else min(8, c_in)
+                assert ALIGN8(split_ch) * h_in * align_w <= 65536, \
+                    "AvgPool2dInt spatial size exceeds the Venus channel-split limit"
+
         workspace_ch = split_ch
         if platform in ("arcs", "mars"):
             workspace_ch = c_in if is_global_pool else split_ch
@@ -400,7 +427,7 @@ class AvgPool2dInt(Operator, PoolLayout):
         kernel_h = kernels[0]
         kernel_w = kernels[1]
 
-        output_dims = list(Y.shape[1:])
+        output_dims = yshape[1:]
         active_elements_count = int(np.prod(output_dims))
         overall_conv_flops = (kernel_h * kernel_w - 1 + 1) * active_elements_count
         return int(overall_conv_flops)

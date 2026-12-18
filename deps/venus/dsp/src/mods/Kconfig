@@ -1,0 +1,5 @@
+menu "mods"
+
+rsource "resapp/Kconfig"
+
+endmenu

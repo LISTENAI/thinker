@@ -1,0 +1,5 @@
+if SPI
+
+rsource "Kconfig.csk6"
+
+endif # SPI

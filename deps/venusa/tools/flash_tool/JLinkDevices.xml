@@ -1,0 +1,38 @@
+<DataBase>
+  <Device>
+    <ChipInfo Vendor="Chipsky" Name="Venus" Core="JLINK_CORE_CORTEX_M33" WorkRAMAddr="0x80000" WorkRAMSize="0x50000" />
+    <FlashBankInfo Name="Internal Flash" BaseAddr="0x18000000" MaxSize="0x800000" Loader="Devices/Venus/csk6001/venus_flashloader.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device>
+  <Device>
+    <ChipInfo Vendor="Chipsky" Name="Vega" Core="JLINK_CORE_CORTEX_M0" WorkRAMAddr="0x80000" WorkRAMSize="0x10000" />
+    <FlashBankInfo Name="Internal Flash" BaseAddr="0x100000" MaxSize="0x80000" Loader="Devices/Vega/fpga/vega_flashloader.FLM" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device> 
+  <Device>
+    <ChipInfo Vendor="ListenAI" Name="Arcs" Core="JLINK_CORE_RISC_V" WorkRAMAddr="0x20040000" WorkRAMSize="0x00020000" />
+    <FlashBankInfo Name="QSPI Flash" BaseAddr="0x30000000" MaxSize="0x1000000" Loader="Devices/Arcs/flashloader.elf" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device>
+  <Device>
+   <ChipInfo Vendor="ListenAI" Name="MARS" Core="JLINK_CORE_RISC_V" WorkRAMAddr="0x20000000" WorkRAMSize="0x00032000" />
+   <FlashBankInfo Name="QSPI Flash" BaseAddr="0x30000000" MaxSize="0x1000000" Loader="Devices/Mars/flashloader.elf" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device>
+  <Device>
+   <ChipInfo Vendor="ListenAI" Name="CSK5060" Core="JLINK_CORE_RISC_V" WorkRAMAddr="0x20030000" WorkRAMSize="0x00008000" />
+   <FlashBankInfo Name="QSPI Flash" BaseAddr="0x30000000" MaxSize="0x100000" Loader="Devices/Mars/flashloader.elf" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device>
+  <Device>
+   <ChipInfo Vendor="ListenAI" Name="Vegah" Core="JLINK_CORE_RISC_V" WorkRAMAddr="0x00030000" WorkRAMSize="0x00008000" />
+   <FlashBankInfo Name="QSPI Flash" BaseAddr="0x00100000" MaxSize="0x40000" Loader="Devices/Vegah/flashloader.elf" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device>    
+  <Device>
+   <ChipInfo Vendor="ListenAI" Name="Apus" Core="JLINK_CORE_RISC_V" WorkRAMAddr="0x20040000" WorkRAMSize="0x00020000" />
+   <FlashBankInfo Name="QSPI Flash" BaseAddr="0x30000000" MaxSize="0x1000000" Loader="Devices/Apus/flashloader.elf" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device>  
+   <Device>
+   <ChipInfo Vendor="ListenAI" Name="Venusa" Core="JLINK_CORE_RISC_V" WorkRAMAddr="0x20000000" WorkRAMSize="0x00020000" />
+   <FlashBankInfo Name="QSPI Flash" BaseAddr="0x30000000" MaxSize="0x1000000" Loader="Devices/Venusa/flashloader.elf" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device> 
+   <Device>
+   <ChipInfo Vendor="ListenAI" Name="Spica" Core="JLINK_CORE_RISC_V" WorkRAMAddr="0x00010000" WorkRAMSize="0x00040000" />
+   <FlashBankInfo Name="QSPI Flash" BaseAddr="0x00200000" MaxSize="0x00200000" Loader="Devices/Spica/flashloader.elf" LoaderType="FLASH_ALGO_TYPE_OPEN" AlwaysPresent="1"/>
+  </Device> 
+</DataBase>

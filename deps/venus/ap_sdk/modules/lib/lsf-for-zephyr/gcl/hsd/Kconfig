@@ -1,0 +1,7 @@
+config IPC_COMP_THREAD_STACK
+	int "IPC task stack size"
+	default 1024
+
+module = HSD_GCL
+module-str = hsd_gcl
+source "subsys/logging/Kconfig.template.log_config"

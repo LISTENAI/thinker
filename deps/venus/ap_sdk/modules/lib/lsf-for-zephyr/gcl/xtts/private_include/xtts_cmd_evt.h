@@ -1,0 +1,36 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#pragma once
+
+typedef enum {
+    XTTS_CMD_AUTH = 0x54,             //No use
+    XTTS_CMD_AUDIO_GEN_START = 0x53,        //
+    XTTS_CMD_AUDIO_GEN_PAUSE = 0x55,
+    XTTS_CMD_AUDIO_GEN_RESUME = 0x56,
+    XTTS_CMD_SET_CODING= 0x57,
+    XTTS_CMD_AUDIO_GEN_STOP = 0x61,
+    XTTS_CMD_AUDIO_GEN_SPEED_SET = 0x81,
+    XTTS_CMD_AUDIO_GEN_VOLUME_SET = 0x80,
+    XTTS_CMD_PLAY_VOLUME_SET = 0x64,
+    XTTS_CMD_PLAY_MODE_SET = 0x82,
+} xtts_ap_cmd_t;
+
+typedef enum {
+    XTTS_EVT_GEN_STATE = 0x5C,
+    XTTS_EVT_PLAY_STATE = 0x5D,
+    XTTS_EVT_BACKEND_RES = 0x16,
+} xtts_cp_event_t;
+
+typedef enum {
+    XTTS_EVT_STATUS_GEN_START = 0x01,
+    XTTS_EVT_STATUS_GENERATING = 0x02,
+    XTTS_EVT_STATUS_GEN_END = 0x03,
+    XTTS_EVT_STATUS_GEN_STOP = 0x07,
+    XTTS_EVT_STATUS_PLAY_START = 0x04,
+    XTTS_EVT_STATUS_PLAYING = 0x05,
+    XTTS_EVT_STATUS_PLAY_END = 0x06,
+    XTTS_EVT_STATUS_PAUSED =0x09,
+    XTTS_EVT_STATUS_RESUMED =0x0A,
+} xtts_cp_evt_status_e;

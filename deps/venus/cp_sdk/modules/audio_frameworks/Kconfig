@@ -1,0 +1,5 @@
+config AUDIO_FRAMEWORK
+    bool "Enable audio framework"
+    default n
+    help
+        Enable audio framework

@@ -1,0 +1,12 @@
+# Copyright (c) 2023 Anhui Listenai Co., Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
+rsource "resources/Kconfig"
+
+module = APP
+module-str = app
+source "subsys/logging/Kconfig.template.log_config"
+
+rsource "Kconfig.capability"
+
+source "Kconfig.zephyr"

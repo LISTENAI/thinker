@@ -13,25 +13,65 @@
 #include "luna/luna_math.h"
 #define API_LIB(api) luna_##api
 #endif
+#include "../rnn_stream.h"
 #include "thinker_status.h"
 #define ALIGN(X, T) ((((X) + (T)-1) / (T)) * (T))
 
 /**
- * @brief Calculate the number of splits for matrix multiplication
- * @param row Number of rows in the matrix
- * @param col Number of columns in the matrix
- * @param col2 Number of columns in the second matrix
- * @return int32_t Number of splits
+ * @brief int8 x int8 -> int32 matrix multiplication with Venus limit handling.
+ *        M and L are tiled when the 64KB left or 32KB right matrix limits are
+ *        exceeded. If K itself is too large for the minimum right tile, use
+ *        scalar accumulation because further M/L tiling cannot make it fit.
+ * @param in Pointer to the input matrix (row x col)
+ * @param w Pointer to the weight matrix (col x col2, row stride = col2)
+ * @param out Pointer to the output matrix (1 x col2, row stride = col2)
+ * @param row Number of rows
+ * @param col Number of columns (K dimension)
+ * @param col2 Number of output columns (L dimension)
+ * @return int32_t Return status
  */
-static int32_t calc_mat_mul_split_num(int32_t row, int32_t col, int32_t col2) {
-    int32_t split = 0;
-    int32_t split_size = 0;
-    do {
-        split++;
-        int32_t split_col = col / split;
-        split_size = ALIGN(split_col, 8) * ALIGN(col2, 4);
-    } while (col % split != 0 || split_size > 32 * 1024);
-    return split;
+static int32_t gru_mat_mul_q7_int32(const q7_t *in, const q7_t *w, q31_t *out,
+                                    int32_t row, int32_t col, int32_t col2) {
+    int32_t aligned_col = ALIGN(col, 8);
+    if (ALIGN(row, 4) * aligned_col <= 64 * 1024 &&
+        aligned_col * ALIGN(col2, 4) <= 32 * 1024) {
+        THINKER_RET_CHECK(API_LIB(mat_mul_q7_int32)(in, w, out, row, col, col2, 0),
+                          "luna_mat_mul_q7_int32");
+        return T_SUCCESS;
+    }
+
+    // ALIGN(L, 4) has a minimum width of 4, so K > 8192 cannot fit the
+    // right-matrix buffer even when a single output column is requested.
+    if (aligned_col > (32 * 1024) / 4) {
+        for (int32_t m = 0; m < row; m++) {
+            for (int32_t l = 0; l < col2; l++) {
+                int64_t sum = 0;
+                for (int32_t k = 0; k < col; k++) {
+                    sum += (int32_t)in[m * col + k] *
+                           (int32_t)w[k * col2 + l];
+                }
+                if (sum > INT32_MAX) sum = INT32_MAX;
+                if (sum < INT32_MIN) sum = INT32_MIN;
+                out[m * col2 + l] = (int32_t)sum;
+            }
+        }
+        return T_SUCCESS;
+    }
+
+    int32_t max_M = (64 * 1024) / aligned_col / 4 * 4;
+    int32_t max_L = (32 * 1024) / aligned_col / 4 * 4;
+    for (int32_t done_M = 0; done_M < row; done_M += max_M) {
+        int32_t blk_M = (row - done_M) > max_M ? max_M : (row - done_M);
+        for (int32_t done_L = 0; done_L < col2; done_L += max_L) {
+            int32_t blk_L = (col2 - done_L) > max_L ? max_L : (col2 - done_L);
+            THINKER_RET_CHECK(API_LIB(mat_mul_inv_q7_int32)(
+                              in + done_M * col, w + done_L,
+                              out + done_M * col2 + done_L,
+                              blk_M, col, blk_L, col, col2, col2, 0),
+                              "luna_mat_mul_inv_q7_int32");
+        }
+    }
+    return T_SUCCESS;
 }
 
 /**
@@ -58,6 +98,7 @@ typedef struct _bigru_param {
     void *p_hw;              // Pointer to hidden-to-hidden weights
     void *p_ib;              // Pointer to input bias
     void *p_hb;              // Pointer to hidden bias
+    int8_t *stage;
 } gru_param_t;
 
 /**
@@ -99,14 +140,15 @@ static int32_t gru_luna_inner(gru_param_t *params, int32_t t, int8_t *p_input,
     int32_t *p_out2 = p_out1 + hidden_size * 3;
     int32_t *p_h_in_16 = p_out2 + hidden_size * 3;
     // Compute input-to-hidden transformation
-    // Debug print p_in and p_iw_weight
-    THINKER_RET_CHECK(API_LIB(mat_mul_q7_int32)(p_in, p_iw_weight, p_out1, 1, input_size, hidden_size * 3, 0), "luna_mat_mul_q7_int32");
-    THINKER_RET_CHECK(API_LIB(add_q31_int32)(p_out1, p_ib_bias, p_out1, hidden_size * 3, 0), "luna_add_q31_int32");
+    THINKER_RET_CHECK(rnn_matmul(p_iw_weight, p_in, p_ib_bias, p_out1,
+                     hidden_size * 3, input_size, 1, params->stage,
+                     input_size, hidden_size, 3), "rnn_matmul");
     THINKER_RET_CHECK(API_LIB(scale_q31_int32)(p_out1, 1, p_out1, hidden_size * 3, (ib_q - active_q_in)), "luna_scale_q31_int32");
 
     // Compute hidden-to-hidden transformation
-    THINKER_RET_CHECK(API_LIB(mat_mul_q7_int32)(p_h_in, p_hw_weight, p_out2, 1, hidden_size, hidden_size * 3, 0), "luna_mat_mul_q7_int32");
-    THINKER_RET_CHECK(API_LIB(add_q31_int32)(p_out2, p_hb_bias, p_out2, hidden_size * 3, 0), "luna_add_q31_int32");
+    THINKER_RET_CHECK(rnn_matmul(p_hw_weight, p_h_in, p_hb_bias, p_out2,
+                     hidden_size * 3, hidden_size, 1, params->stage,
+                     input_size, hidden_size, 3), "rnn_matmul");
     THINKER_RET_CHECK(API_LIB(scale_q31_int32)(p_out2, 1, p_out2, hidden_size * 3, (hb_q - active_q_in)), "luna_scale_q31_int32");
 
     // Compute gates and activation
@@ -225,18 +267,10 @@ int32_t gruint_luna(tTensor *input, tTensor *history_h, tTensor *i2h_w,
                         output->scale_ != hidden_o->scale_) {
         return (T_ERR_INVALID_PARA);
     }
-    if (ALIGN(params->input_size, 8) *
-                            ALIGN(params->hidden_size * 3, 4) > 32768 ||
-                        ALIGN(params->hidden_size, 8) *
-                            ALIGN(params->hidden_size * 3, 4) > 32768) {
-        return (T_ERR_NO_IMPLEMENTED);
-    }
     #endif
     #if THINKER_RUNTIME_CHECK
     if (input->mem_.type_ != 2 || output->mem_.type_ != 2 ||
-                          hidden_o->mem_.type_ != 2 || i2h_w->mem_.type_ != 2 ||
-                          h2h_w->mem_.type_ != 2 || i2h_bias->mem_.type_ != 2 ||
-                          h2h_bias->mem_.type_ != 2 ||
+                          hidden_o->mem_.type_ != 2 ||
                           (history_h->shape_.ndim_ != 0 && history_h->mem_.type_ != 2)) {
         return (T_ERR_NO_SUPPORT_OP);
     }
@@ -280,6 +314,9 @@ int32_t gruint_luna(tTensor *input, tTensor *history_h, tTensor *i2h_w,
     gru_param.p_hw = (void *)h2h_w->dptr_;
     gru_param.p_ib = (void *)i2h_bias->dptr_;
     gru_param.p_hb = (void *)h2h_bias->dptr_;
+    THINKER_RET_CHECK(rnn_stage_init(i2h_w, h2h_w, i2h_bias, h2h_bias,
+                     params->input_size, params->hidden_size, 3, batch_size, workspace,
+                     (size_t)params->hidden_size * 24, &gru_param.stage), "rnn_stage_init");
 
     int32_t go_forward = gru_param.go_forward;
     int32_t step_size = gru_param.input_size * gru_param.batch_size;

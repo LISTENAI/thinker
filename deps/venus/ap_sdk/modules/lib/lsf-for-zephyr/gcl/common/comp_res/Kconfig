@@ -1,0 +1,5 @@
+config GCL_COMP_RES
+    bool "GCL components resource manager"
+    default n
+    help
+      GCL components resource manager
