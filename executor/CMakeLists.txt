@@ -42,14 +42,6 @@ if(THINKER_USE_VENUS)
 elseif(THINKER_USE_ARCS)
 	list(APPEND TOTAL_INCLUDE_DIRS
 	    ${CMAKE_CURRENT_SOURCE_DIR}/core/ops/arcs/luna)
-	if(NOT EXISTS "${ARCS_LUNA_VALIDATE_ROOT}/include")
-		message(FATAL_ERROR
-			"ARCS_LUNA_VALIDATE_ROOT must point to an arcs_luna_validate configuration directory: ${ARCS_LUNA_VALIDATE_ROOT}")
-	endif()
-	list(APPEND TOTAL_INCLUDE_DIRS
-	    "${ARCS_LUNA_VALIDATE_ROOT}/include"
-	    "${ARCS_LUNA_VALIDATE_ROOT}/include/NMSIS/Core/Include"
-	    "${ARCS_LUNA_VALIDATE_ROOT}/arch")
 elseif(THINKER_USE_VENUSA)
 	list(APPEND TOTAL_INCLUDE_DIRS
 	    ${CMAKE_CURRENT_SOURCE_DIR}/core/ops/venusA/luna)
